@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  File:        SignPage.xaml
+  Project:     AdvancedPdf.Showcase
+  Created:     2026-12-11
+  Author:      Michele Nucci
+
+  Copyright (c) 2026 Michele Nucci
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance
+  with the License. You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software distributed under the License is distributed
+  on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for
+  the specific language governing permissions and limitations under the License.
+-->
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:pdf="clr-namespace:Plugin.Maui.AdvancedPdf;assembly=Plugin.Maui.AdvancedPdf"
+             x:Class="AdvancedPdf.Showcase.Pages.SignPage"
+             Title="Sign">
+
+    <!-- The SignaturePad of the library and the PdfSigner: where the signature goes, its texts, the protection of the
+         signed document. All the texts are of the app. -->
+
+    <Grid RowDefinitions="*,Auto" Padding="16,12,16,0" RowSpacing="12">
+        <Border BackgroundColor="White" Stroke="{StaticResource Line}" StrokeThickness="1" StrokeShape="RoundRectangle 16">
+            <pdf:SignaturePad x:Name="Pad"
+                              AutomationId="SignaturePad"
+                              Placeholder="Sign above the line"
+                              StrokeColor="#1C1B29"
+                              StrokeWidth="3"
+                              MinimumHeightRequest="160"
+                              SemanticProperties.Description="Signature pad: draw your signature with a finger"
+                              StrokesChanged="OnStrokesChanged" />
+        </Border>
+
+        <VerticalStackLayout Grid.Row="1" Spacing="10" Padding="0,0,0,12">
+            <Grid x:Name="PlacementRow" ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <Label Text="Place" VerticalOptions="Center" />
+                <Picker x:Name="PlacementPicker" Grid.Column="1" AutomationId="PlacementPicker" Title="Where the signature goes" />
+            </Grid>
+            <!-- The details of the signer: optional, recorded only when given -->
+            <Grid x:Name="NameBox" ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Border BackgroundColor="{StaticResource Surface}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10,0">
+                    <Entry x:Name="NameEntry" AutomationId="SignerName" Placeholder="Name (optional)" />
+                </Border>
+                <Border Grid.Column="1" BackgroundColor="{StaticResource Surface}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10,0">
+                    <Entry x:Name="LocationEntry" AutomationId="SignerLocation" Placeholder="Place (optional)" />
+                </Border>
+            </Grid>
+            <Grid x:Name="DateRow" ColumnDefinitions="*,Auto">
+                <Label Text="Record the date in the document" VerticalOptions="Center" />
+                <Switch x:Name="RecordDateSwitch" Grid.Column="1" AutomationId="RecordDateSwitch" />
+            </Grid>
+            <Grid x:Name="TextsRow" ColumnDefinitions="*,Auto">
+                <Label Text="Label and date" VerticalOptions="Center" />
+                <Switch x:Name="TextsSwitch" Grid.Column="1" IsToggled="True" AutomationId="TextsSwitch" />
+            </Grid>
+            <Grid x:Name="SealRow" ColumnDefinitions="*,Auto">
+                <Label Text="Seal: date and code of the document over the signature" VerticalOptions="Center" />
+                <Switch x:Name="SealSwitch" Grid.Column="1" AutomationId="SealSwitch" />
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto">
+                <Label x:Name="RememberLabel" Text="Remember this signature" VerticalOptions="Center" />
+                <Switch x:Name="RememberSwitch" Grid.Column="1" AutomationId="RememberSwitch" />
+            </Grid>
+            <Grid x:Name="ProtectRow" ColumnDefinitions="*,Auto">
+                <Label Text="Protect (owner password, print only)" VerticalOptions="Center" />
+                <Switch x:Name="ProtectSwitch" Grid.Column="1" AutomationId="ProtectSwitch" />
+            </Grid>
+            <Border x:Name="PasswordBox" IsVisible="False" BackgroundColor="{StaticResource Surface}" StrokeThickness="0"
+                    StrokeShape="RoundRectangle 10" Padding="10,0">
+                <Entry x:Name="PasswordEntry" AutomationId="OwnerPassword" IsPassword="True" Placeholder="Password of the owner of the document" />
+            </Border>
+            <Label x:Name="ErrorLabel" IsVisible="False" TextColor="#C62828" FontSize="14" />
+            <Grid ColumnDefinitions="*,*,2*" ColumnSpacing="8">
+                <Button Text="Undo" Style="{StaticResource SecondaryButton}" Clicked="OnUndoClicked" AutomationId="UndoButton" />
+                <Button Grid.Column="1" Text="Clear" Style="{StaticResource SecondaryButton}" Clicked="OnClearClicked" AutomationId="ClearButton" />
+                <Button x:Name="SignButton" Grid.Column="2" Text="Sign the document" IsEnabled="False" Clicked="OnSignClicked" AutomationId="ConfirmSignature" />
+            </Grid>
+            <ActivityIndicator x:Name="Busy" IsVisible="False" IsRunning="False" Color="{StaticResource Primary}" HorizontalOptions="Center" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

@@ -1,0 +1,36 @@
+<!--
+  File:        Directory.Build.props
+  Project:     Plugin.Maui.AdvancedPdf
+  Created:     2026-12-11
+  Author:      Michele Nucci
+
+  Copyright (c) 2026 Michele Nucci
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance
+  with the License. You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software distributed under the License is distributed
+  on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for
+  the specific language governing permissions and limitations under the License.
+-->
+<Project>
+
+	<!-- Shared by the library, the tests and the showcase -->
+	<PropertyGroup>
+		<LangVersion>latest</LangVersion>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+
+		<Authors>Michele Nucci</Authors>
+		<Copyright>Copyright (c) 2026 Michele Nucci</Copyright>
+		<RepositoryUrl>https://github.com/m1ksoftware/Plugin.Maui.AdvancedPdf</RepositoryUrl>
+		<RepositoryType>git</RepositoryType>
+
+		<!-- Reproducible packages on the build server (paths of the sources mapped by Source Link) -->
+		<ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+	</PropertyGroup>
+
+</Project>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The status bar shows colorPrimary: the background of the pages, as on iOS -->
+    <color name="colorPrimary">#F5F5FA</color>
+    <color name="colorPrimaryDark">#F5F5FA</color>
+    <color name="colorAccent">#5B5BF7</color>
+</resources>

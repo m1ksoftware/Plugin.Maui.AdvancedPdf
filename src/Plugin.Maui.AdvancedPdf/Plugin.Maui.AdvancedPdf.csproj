@@ -1,0 +1,100 @@
+<!--
+  File:        Plugin.Maui.AdvancedPdf.csproj
+  Project:     Plugin.Maui.AdvancedPdf
+  Created:     2026-12-11
+  Author:      Michele Nucci
+
+  Copyright (c) 2026 Michele Nucci
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance
+  with the License. You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software distributed under the License is distributed
+  on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for
+  the specific language governing permissions and limitations under the License.
+-->
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<!-- .NET 10 (LTS) and .NET 11. The plain targets hold the platform independent logic (PDF processing, signing,
+		     geometry), for the unit tests; the viewer works on Android, iOS and Mac Catalyst with the PDF engines of the
+		     systems (Mac Catalyst shares the PDFKit code of iOS; Windows uses Windows.Data.Pdf) -->
+		<TargetFrameworks>net10.0;net10.0-android;net10.0-ios;net10.0-maccatalyst;net10.0-windows10.0.19041.0;net11.0;net11.0-android;net11.0-ios;net11.0-maccatalyst;net11.0-windows10.0.19041.0</TargetFrameworks>
+		<!-- Windows (Windows.Data.Pdf) is built on every machine, also on a Mac, so the package holds every platform -->
+		<EnableWindowsTargeting>true</EnableWindowsTargeting>
+		<UseMaui>true</UseMaui>
+		<SingleProject>true</SingleProject>
+		<RootNamespace>Plugin.Maui.AdvancedPdf</RootNamespace>
+
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">15.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
+		<TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
+		<!-- The collections of the library never cross into WinRT: the warning of CsWinRT about their concrete type does not apply -->
+		<NoWarn Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">$(NoWarn);CsWinRT1032</NoWarn>
+		<!-- The library has no resources of WinUI: no PRI file, whose tool (MakePri.exe) runs only on Windows -->
+		<AppxGeneratePriEnabled Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows' and !$([MSBuild]::IsOSPlatform('windows'))">false</AppxGeneratePriEnabled>
+		<IncludeProjectPriFile Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows' and !$([MSBuild]::IsOSPlatform('windows'))">false</IncludeProjectPriFile>
+
+		<!-- Mac Catalyst shares the PDFKit code of iOS: its platform folder of the single project is Platforms/iOS -->
+		<MacCatalystProjectFolder Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'maccatalyst'">Platforms\iOS\</MacCatalystProjectFolder>
+
+		<!-- Every public member is documented: missing comments fail the build -->
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+		<WarningsAsErrors>$(WarningsAsErrors);CS1591;CS1570;CS1572;CS1573;CS1574</WarningsAsErrors>
+	</PropertyGroup>
+
+	<!-- NuGet package. The release workflow takes the version from the tag (v1.0.0-preview.1 -> 1.0.0-preview.1) -->
+	<PropertyGroup>
+		<PackageId>Plugin.Maui.AdvancedPdf</PackageId>
+		<Version>1.0.0-preview.1</Version>
+		<Title>Advanced PDF for .NET MAUI</Title>
+		<Description>A PDF viewer and toolkit for .NET MAUI built on the PDF engines of the systems (PDFKit on iOS and Mac Catalyst, PdfRenderer on Android, Windows.Data.Pdf on Windows in preview): smooth scrolling and zoom, password protected documents on every supported Android version, search, outline, thumbnails, night mode, any source, and handwritten signatures placed by hand, in every signature field or by a rule of the app, with an optional signature pad.</Description>
+		<PackageTags>maui;dotnet-maui;pdf;pdf-viewer;pdfviewer;pdfkit;pdfrenderer;pdf-password;pdf-search;pdf-signature;signature;signature-pad;thumbnails;android;ios;maccatalyst;windows</PackageTags>
+		<PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<PackageIcon>icon.png</PackageIcon>
+		<PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
+		<PackageReleaseNotes>$(RepositoryUrl)/blob/main/CHANGELOG.md</PackageReleaseNotes>
+		<IsPackable>true</IsPackable>
+
+		<!-- Source Link (included in the SDK): debugging steps into the sources on GitHub -->
+		<PublishRepositoryUrl>true</PublishRepositoryUrl>
+		<EmbedUntrackedSources>true</EmbedUntrackedSources>
+		<IncludeSymbols>true</IncludeSymbols>
+		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
+
+		<!-- Checks the package (all the targets, the public API between versions once a baseline exists) -->
+		<EnablePackageValidation>true</EnablePackageValidation>
+	</PropertyGroup>
+
+	<!-- The lowest MAUI of each .NET: the apps can use any later service release -->
+	<ItemGroup Condition="$(TargetFramework.StartsWith('net10.0'))">
+		<PackageReference Include="Microsoft.Maui.Controls" Version="10.0.0" />
+	</ItemGroup>
+
+	<ItemGroup Condition="$(TargetFramework.StartsWith('net11.0'))">
+		<PackageReference Include="Microsoft.Maui.Controls" Version="11.0.0" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<!-- nuget.org shows a README of its own: the one of the repository has images with relative paths -->
+		<None Include="..\..\docs\nuget\README.md" Pack="true" PackagePath="\" />
+		<None Include="..\..\docs\assets\icon-128.png" Pack="true" PackagePath="\icon.png" />
+		<None Include="..\..\NOTICE" Pack="true" PackagePath="\" />
+		<InternalsVisibleTo Include="Plugin.Maui.AdvancedPdf.Tests" />
+	</ItemGroup>
+
+	<!-- PDF libraries. PdfPig (Apache 2.0): reading, text, the unprotected copy. FreePDF
+	     (MIT): the continuation of PDFsharp 6.2.4 by io7, for editing documents; PDFsharp itself is AGPL or commercial
+	     from 6.5.0. FreePDF moves fast: its version is exact and changes only after the tests of the library -->
+	<ItemGroup>
+		<PackageReference Include="PdfPig" Version="0.1.16" />
+		<PackageReference Include="io7.FreePDF" Version="[7.23.1]" />
+	</ItemGroup>
+
+</Project>

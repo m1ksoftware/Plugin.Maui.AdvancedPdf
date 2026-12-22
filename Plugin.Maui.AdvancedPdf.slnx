@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Plugin.Maui.AdvancedPdf/Plugin.Maui.AdvancedPdf.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/AdvancedPdf.Showcase/AdvancedPdf.Showcase.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Plugin.Maui.AdvancedPdf.Tests/Plugin.Maui.AdvancedPdf.Tests.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path="README.md" />
+    <File Path="CHANGELOG.md" />
+    <File Path="docs/GUIDE.md" />
+    <File Path="Directory.Build.props" />
+    <File Path="global.json" />
+  </Folder>
+</Solution>

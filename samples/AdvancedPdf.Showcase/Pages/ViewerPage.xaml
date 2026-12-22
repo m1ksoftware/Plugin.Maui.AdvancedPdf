@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  File:        ViewerPage.xaml
+  Project:     AdvancedPdf.Showcase
+  Created:     2026-12-11
+  Author:      Michele Nucci
+
+  Copyright (c) 2026 Michele Nucci
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance
+  with the License. You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software distributed under the License is distributed
+  on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for
+  the specific language governing permissions and limitations under the License.
+-->
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:models="clr-namespace:AdvancedPdf.Showcase.Models"
+             xmlns:pdf="clr-namespace:Plugin.Maui.AdvancedPdf;assembly=Plugin.Maui.AdvancedPdf"
+             x:Class="AdvancedPdf.Showcase.Pages.ViewerPage"
+             x:Name="Page">
+
+    <!-- The viewer with everything the library offers, the texts all of the app: search, thumbnails (a strip here, any
+         layout works), outline, links (asked before opening), selection, password asked in the page; in the menu the
+         night mode, the fit of the whole page, the zoom, signing where the page is touched, share and print. -->
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Search" IconImageSource="icon_search.png" Clicked="OnSearchClicked" AutomationId="SearchButton" />
+        <ToolbarItem Text="Pages" IconImageSource="icon_pages.png" Clicked="OnPagesClicked" AutomationId="PagesButton" />
+        <ToolbarItem Text="Outline" IconImageSource="icon_outline.png" Clicked="OnOutlineClicked" AutomationId="OutlineButton" />
+        <ToolbarItem x:Name="SignItem" Text="Sign" IconImageSource="icon_pen.png" Clicked="OnSignClicked" AutomationId="SignButton" />
+        <ToolbarItem Text="More" IconImageSource="icon_more.png" Clicked="OnMoreClicked" AutomationId="MoreButton" />
+    </ContentPage.ToolbarItems>
+
+    <Grid RowDefinitions="Auto,*,Auto,Auto,Auto">
+        <!-- Search: the text, "2 of 7", previous, next, close -->
+        <Grid x:Name="SearchBar" IsVisible="False" Padding="12,6,6,6" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="2"
+              BackgroundColor="{StaticResource Surface}">
+            <Border BackgroundColor="{StaticResource PageBackground}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10,0">
+                <Entry x:Name="SearchEntry" AutomationId="SearchField" Placeholder="Search in the document" ReturnType="Search"
+                       ClearButtonVisibility="WhileEditing" TextChanged="OnSearchTextChanged" Completed="OnSearchCompleted" />
+            </Border>
+            <Label x:Name="SearchCount" Grid.Column="1" Style="{StaticResource Secondary}" VerticalOptions="Center" Margin="8,0,4,0" />
+            <ImageButton Grid.Column="2" Source="icon_up.png" Style="{StaticResource IconButton}" Clicked="OnPreviousResultClicked"
+                         SemanticProperties.Description="Previous result" AutomationId="PreviousResult" />
+            <ImageButton Grid.Column="3" Source="icon_down.png" Style="{StaticResource IconButton}" Clicked="OnNextResultClicked"
+                         SemanticProperties.Description="Next result" AutomationId="NextResult" />
+            <ImageButton Grid.Column="4" Source="icon_close.png" Style="{StaticResource IconButton}" Clicked="OnCloseSearchClicked"
+                         SemanticProperties.Description="Close the search" AutomationId="CloseSearch" />
+        </Grid>
+
+        <Grid Grid.Row="1">
+            <pdf:PdfView x:Name="Viewer"
+                         AutomationId="Viewer"
+                         PagePadding="12"
+                         PageSpacing="10"
+                         MaxPageWidth="900"
+                         SearchHighlightColor="#66FFB020"
+                         CurrentSearchHighlightColor="#FFB020"
+                         SelectionColor="#5B5BF7"
+                         PageDescriptionFormat="Page {0} of {1}" />
+
+            <VerticalStackLayout x:Name="LoadingPanel" Spacing="12" HorizontalOptions="Center" VerticalOptions="Center">
+                <ActivityIndicator IsRunning="True" Color="{StaticResource Primary}" />
+                <Label Text="Opening the document…" Style="{StaticResource Secondary}" HorizontalTextAlignment="Center" />
+            </VerticalStackLayout>
+
+            <!-- The password not given, or the document that cannot be shown -->
+            <VerticalStackLayout x:Name="MessagePanel" IsVisible="False" Spacing="10" Padding="32,0" VerticalOptions="Center">
+                <Label x:Name="MessageTitle" FontSize="18" FontAttributes="Bold" HorizontalTextAlignment="Center" />
+                <Label x:Name="MessageText" Style="{StaticResource Secondary}" FontSize="15" HorizontalTextAlignment="Center" />
+                <Button x:Name="MessageButton" Text="Enter the password" Clicked="OnEnterPasswordClicked" HorizontalOptions="Center"
+                        Margin="0,8,0,0" AutomationId="EnterPassword" />
+            </VerticalStackLayout>
+
+            <!-- Placing the signature by hand: the box of the library over the viewer, the texts of the app -->
+            <pdf:PdfSignaturePlacer x:Name="Placer" Viewer="{x:Reference Viewer}" IsVisible="False" AccentColor="{StaticResource Primary}"
+                                    AutomationId="SignaturePlacer" />
+            <Border x:Name="PlaceBanner" IsVisible="False" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="Start"
+                    Margin="0,12,0,0" Padding="14,8" BackgroundColor="{StaticResource Primary}" StrokeThickness="0" StrokeShape="RoundRectangle 16">
+                <Label Text="Drag the signature, resize it from its corner, or tap a page" TextColor="White" FontSize="13" FontAttributes="Bold" />
+            </Border>
+
+            <!-- The page shown -->
+            <Border x:Name="PagePill" IsVisible="False" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="End"
+                    Margin="0,0,0,14" Padding="12,5" BackgroundColor="#CC1C1B29" StrokeThickness="0" StrokeShape="RoundRectangle 13">
+                <Label x:Name="PageLabel" TextColor="White" FontSize="13" FontAttributes="Bold" />
+            </Border>
+
+            <!-- The password, asked in the page (PasswordProvider) -->
+            <Grid x:Name="PasswordPanel" IsVisible="False" BackgroundColor="#661C1B29" SafeAreaEdges="All">
+                <Border BackgroundColor="{StaticResource Surface}" StrokeThickness="0" StrokeShape="RoundRectangle 18" Padding="20"
+                        Margin="24" MaximumWidthRequest="420" VerticalOptions="Center">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="Password required" FontSize="18" FontAttributes="Bold" />
+                        <Label x:Name="PasswordMessage" Style="{StaticResource Secondary}" FontSize="14" />
+                        <Border BackgroundColor="{StaticResource PageBackground}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10,0">
+                            <Entry x:Name="PasswordEntry" AutomationId="PasswordField" IsPassword="True" Placeholder="Password"
+                                   ReturnType="Go" Completed="OnPasswordOpenClicked" />
+                        </Border>
+                        <HorizontalStackLayout Spacing="8" HorizontalOptions="End">
+                            <Button Text="Cancel" Style="{StaticResource SecondaryButton}" Clicked="OnPasswordCancelClicked" AutomationId="PasswordCancel" />
+                            <Button Text="Open" Clicked="OnPasswordOpenClicked" AutomationId="PasswordOpen" />
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+                </Border>
+            </Grid>
+
+            <!-- The outline: a panel over the document, a tap outside closes it -->
+            <Grid x:Name="OutlinePanel" IsVisible="False" RowDefinitions="*,Auto">
+                <BoxView Grid.RowSpan="2" Color="#661C1B29">
+                    <BoxView.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnOutlineScrimTapped" />
+                    </BoxView.GestureRecognizers>
+                </BoxView>
+                <Border Grid.Row="1" BackgroundColor="{StaticResource Surface}" StrokeThickness="0" StrokeShape="RoundRectangle 18,18,0,0"
+                        Padding="0,16,0,8" MaximumWidthRequest="640">
+                    <Grid RowDefinitions="Auto,Auto">
+                        <Label Text="Outline" FontSize="18" FontAttributes="Bold" Margin="20,0,20,8" />
+                        <CollectionView x:Name="OutlineList" Grid.Row="1" AutomationId="OutlineList" SelectionMode="None" MaximumHeightRequest="420">
+                            <CollectionView.EmptyView>
+                                <Label Text="This document has no outline." Style="{StaticResource Secondary}" Margin="20,8,20,16" />
+                            </CollectionView.EmptyView>
+                            <CollectionView.ItemTemplate>
+                                <DataTemplate x:DataType="models:OutlineEntry">
+                                    <Grid ColumnDefinitions="*,Auto" Padding="{Binding Indent}">
+                                        <Grid.GestureRecognizers>
+                                            <TapGestureRecognizer Tapped="OnOutlineEntryTapped" />
+                                        </Grid.GestureRecognizers>
+                                        <Label Text="{Binding Title}" LineBreakMode="TailTruncation">
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label" Binding="{Binding IsTopLevel}" Value="True">
+                                                    <Setter Property="FontAttributes" Value="Bold" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
+                                        <Label Grid.Column="1" Text="{Binding PageText}" Style="{StaticResource Secondary}" Margin="12,0,0,0" />
+                                    </Grid>
+                                </DataTemplate>
+                            </CollectionView.ItemTemplate>
+                        </CollectionView>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <!-- The thumbnails: a strip of PdfThumbnail, only the visible ones drawn -->
+        <CollectionView x:Name="Thumbnails"
+                        Grid.Row="2"
+                        IsVisible="False"
+                        AutomationId="Thumbnails"
+                        HeightRequest="150"
+                        SelectionMode="None"
+                        BackgroundColor="{StaticResource Surface}">
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Horizontal" ItemSpacing="4" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="models:PageItem">
+                    <VerticalStackLayout Padding="8,10,8,6" Spacing="4" SemanticProperties.Description="{Binding Text, StringFormat='Page {0}'}">
+                        <VerticalStackLayout.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnThumbnailTapped" />
+                        </VerticalStackLayout.GestureRecognizers>
+                        <Border StrokeShape="RoundRectangle 4" Stroke="{StaticResource Line}" StrokeThickness="1" BackgroundColor="White"
+                                HeightRequest="104" HorizontalOptions="Center">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsCurrent}" Value="True">
+                                    <Setter Property="Stroke" Value="{StaticResource Primary}" />
+                                    <Setter Property="StrokeThickness" Value="2.5" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <pdf:PdfThumbnail Viewer="{x:Reference Viewer}" Page="{Binding Number}" />
+                        </Border>
+                        <Label Text="{Binding Text}" Style="{StaticResource Secondary}" HorizontalOptions="Center" />
+                    </VerticalStackLayout>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <!-- The text selected (SelectedText): copied or removed by the app -->
+        <Grid x:Name="SelectionBar" Grid.Row="3" IsVisible="False" Padding="16,8,8,8" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8"
+              BackgroundColor="{StaticResource PrimarySoft}">
+            <Label x:Name="SelectionLabel" MaxLines="2" LineBreakMode="TailTruncation" VerticalOptions="Center" FontSize="14" />
+            <Button Grid.Column="1" Text="Copy" Clicked="OnCopyClicked" AutomationId="CopySelection" />
+            <Button Grid.Column="2" Text="Clear" Style="{StaticResource SecondaryButton}" Clicked="OnClearSelectionClicked" AutomationId="ClearSelection" />
+        </Grid>
+
+        <!-- Placing: sign where the box is -->
+        <Grid x:Name="PlaceBar" Grid.Row="4" IsVisible="False" Padding="16,10" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8"
+              BackgroundColor="{StaticResource Surface}">
+            <Label x:Name="PlaceLabel" Style="{StaticResource Secondary}" FontSize="13" VerticalOptions="Center" />
+            <Button Grid.Column="1" Text="Cancel" Style="{StaticResource SecondaryButton}" Clicked="OnPlaceCancelClicked" AutomationId="PlaceCancel" />
+            <Button x:Name="PlaceSignButton" Grid.Column="2" Text="Sign here" Clicked="OnPlaceSignClicked" AutomationId="PlaceSign" />
+        </Grid>
+
+        <!-- Terms: "Accept" only after the end of the document was seen (HasReachedEnd, ReachedEnd) -->
+        <Grid x:Name="TermsBar" Grid.Row="4" IsVisible="False" Padding="16,10" ColumnDefinitions="*,Auto" ColumnSpacing="12"
+              BackgroundColor="{StaticResource Surface}">
+            <Label x:Name="TermsLabel" Text="Read to the end to accept." Style="{StaticResource Secondary}" FontSize="14" VerticalOptions="Center" />
+            <Button x:Name="AcceptButton" Grid.Column="1" Text="Accept" IsEnabled="False" Clicked="OnAcceptClicked" AutomationId="AcceptTerms" />
+        </Grid>
+    </Grid>
+</ContentPage>

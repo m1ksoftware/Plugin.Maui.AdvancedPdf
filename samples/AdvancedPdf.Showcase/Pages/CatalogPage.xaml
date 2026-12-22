@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  File:        CatalogPage.xaml
+  Project:     AdvancedPdf.Showcase
+  Created:     2026-12-11
+  Author:      Michele Nucci
+
+  Copyright (c) 2026 Michele Nucci
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance
+  with the License. You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software distributed under the License is distributed
+  on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for
+  the specific language governing permissions and limitations under the License.
+-->
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:models="clr-namespace:AdvancedPdf.Showcase.Models"
+             xmlns:pages="clr-namespace:AdvancedPdf.Showcase.Pages"
+             x:Class="AdvancedPdf.Showcase.Pages.CatalogPage"
+             x:DataType="pages:CatalogPage"
+             Title="Showcase">
+
+    <CollectionView ItemsSource="{Binding Documents}" SelectionMode="None">
+        <CollectionView.Header>
+            <VerticalStackLayout Padding="20,8,20,12" Spacing="8">
+                <Label Text="Advanced PDF" Style="{StaticResource Title}" />
+                <Label Text="The PDF engines of the systems in one control. Open a document." Style="{StaticResource Secondary}" FontSize="15" />
+                <Border BackgroundColor="{StaticResource PrimarySoft}" StrokeThickness="0" StrokeShape="RoundRectangle 10"
+                        Padding="10,6" HorizontalOptions="Start">
+                    <Label Text="{Binding RuntimeInfo}" TextColor="{StaticResource Primary}" FontSize="12" FontAttributes="Bold" />
+                </Border>
+            </VerticalStackLayout>
+        </CollectionView.Header>
+        <CollectionView.ItemTemplate>
+            <DataTemplate x:DataType="models:SampleDocument">
+                <Border Margin="16,6" Padding="16,14" BackgroundColor="{StaticResource Surface}" StrokeThickness="0"
+                        StrokeShape="RoundRectangle 16" AutomationId="{Binding Title}">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnDocumentTapped" />
+                    </Border.GestureRecognizers>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="{Binding Title}" FontSize="17" FontAttributes="Bold" />
+                            <Label Text="{Binding Description}" Style="{StaticResource Secondary}" FontSize="14" />
+                            <Label Text="{Binding Tag}" TextColor="{StaticResource Primary}" FontSize="12" FontAttributes="Bold" Margin="0,4,0,0" />
+                        </VerticalStackLayout>
+                        <Image Grid.Column="1" Source="icon_chevron_right.png" WidthRequest="20" HeightRequest="20" VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+            </DataTemplate>
+        </CollectionView.ItemTemplate>
+        <CollectionView.Footer>
+            <BoxView HeightRequest="24" Color="Transparent" />
+        </CollectionView.Footer>
+    </CollectionView>
+
+</ContentPage>

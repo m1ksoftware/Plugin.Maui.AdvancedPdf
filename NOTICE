@@ -1,0 +1,8 @@
+Plugin.Maui.AdvancedPdf
+Copyright 2026 Michele Nucci
+
+This product includes software developed by Michele Nucci
+(https://github.com/m1ksoftware/Plugin.Maui.AdvancedPdf), licensed under the Apache License, Version 2.0.
+
+It uses PdfPig (Apache License 2.0, https://github.com/UglyToad/PdfPig) and FreePDF (MIT License,
+https://github.com/io7/FreePDF), referenced as NuGet packages.
