@@ -60,7 +60,7 @@ public sealed record SampleDocument(string Key, string Title, string Description
 	/// <summary>
 	/// Gets the documents, in the order of the catalog.
 	/// </summary>
-	public static IReadOnlyList<SampleDocument> All { get; } =
+	public static IReadOnlyList<SampleDocument> All { get; } = (SampleDocument[])
 	[
 		new("field-guide", "Field guide", "12 pages with an outline, links and a landscape page. Search \"feeder\", long press a word, open the thumbnails; the menu has the night mode, the fit of the whole page, share and print.", "Viewer · Search · Night mode", SampleKind.File, "field-guide.pdf"),
 		new("field-guide-protected", "Password protected", "The same guide, protected: the password is \"sample\". A wrong one is asked again; Cancel leaves the document closed.", "PasswordProvider", SampleKind.File, "field-guide-protected.pdf"),

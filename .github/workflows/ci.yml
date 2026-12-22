@@ -32,13 +32,13 @@ jobs:
     # macOS: the iOS and Mac Catalyst targets need Xcode
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
@@ -59,7 +59,7 @@ jobs:
           dotnet build samples/AdvancedPdf.Showcase -f net11.0-android -c Release
           dotnet build samples/AdvancedPdf.Showcase -f net10.0-maccatalyst -c Release
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: packages
           path: artifacts/
@@ -68,9 +68,9 @@ jobs:
     # Windows (preview): the library and the showcase with the tools of Windows (XAML compiler, PRI), and the tests
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 

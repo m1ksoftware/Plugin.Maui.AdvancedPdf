@@ -176,8 +176,8 @@ public sealed class PdfUnlockerTests
 		if (encryption is { } chosen)
 		{
 			document.SecurityHandler.SetEncryption(chosen);
-			document.SecuritySettings.UserPassword = user;
-			document.SecuritySettings.OwnerPassword = owner;
+			document.SecuritySettings.UserPassword = user ?? string.Empty;
+			document.SecuritySettings.OwnerPassword = owner ?? string.Empty;
 		}
 
 		var stream = new MemoryStream();

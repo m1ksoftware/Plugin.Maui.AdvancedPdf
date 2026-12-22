@@ -42,7 +42,7 @@ public sealed class PdfDocumentReaderTests
 	{
 		string path = WriteDocument(language: "it-IT", encrypt: false);
 
-		PdfDocumentContent content = (await PdfDocumentReader.ReadAsync(path))!;
+		PdfDocumentContent content = (await PdfDocumentReader.ReadAsync(path, cancellationToken: TestContext.Current.CancellationToken))!;
 
 		Assert.Equal((3, "it-IT"), (content.PageCount, content.Language));
 		string text = Assert.Single(content.PageTexts);
@@ -58,8 +58,8 @@ public sealed class PdfDocumentReaderTests
 	{
 		string path = WriteDocument(language: null, encrypt: false);
 
-		PdfDocumentContent all = (await PdfDocumentReader.ReadAsync(path, pages: 10))!;
-		PdfDocumentContent none = (await PdfDocumentReader.ReadAsync(path, pages: 0))!;
+		PdfDocumentContent all = (await PdfDocumentReader.ReadAsync(path, pages: 10, cancellationToken: TestContext.Current.CancellationToken))!;
+		PdfDocumentContent none = (await PdfDocumentReader.ReadAsync(path, pages: 0, cancellationToken: TestContext.Current.CancellationToken))!;
 
 		Assert.Null(all.Language);
 		Assert.Equal(3, all.PageTexts.Count);
@@ -77,8 +77,8 @@ public sealed class PdfDocumentReaderTests
 	{
 		string path = WriteDocument(language: "en-GB", encrypt: true);
 
-		PdfDocumentContent? withPassword = await PdfDocumentReader.ReadAsync(path, password: "segreta");
-		PdfDocumentContent? without = await PdfDocumentReader.ReadAsync(path);
+		PdfDocumentContent? withPassword = await PdfDocumentReader.ReadAsync(path, password: "segreta", cancellationToken: TestContext.Current.CancellationToken);
+		PdfDocumentContent? without = await PdfDocumentReader.ReadAsync(path, cancellationToken: TestContext.Current.CancellationToken);
 
 		Assert.NotNull(withPassword);
 		Assert.Contains("Rapportino di intervento", withPassword.PageTexts[0], StringComparison.Ordinal);
@@ -94,12 +94,12 @@ public sealed class PdfDocumentReaderTests
 	public async Task Read_NotADocument()
 	{
 		string text = Path.Combine(Path.GetTempPath(), $"advanced-pdf-reader-{Guid.NewGuid():N}.pdf");
-		await File.WriteAllTextAsync(text, "not a pdf");
+		await File.WriteAllTextAsync(text, "not a pdf", TestContext.Current.CancellationToken);
 
-		Assert.Null(await PdfDocumentReader.ReadAsync(text));
-		Assert.Null(await PdfDocumentReader.ReadAsync(text + ".missing"));
-		await Assert.ThrowsAsync<ArgumentException>(() => PdfDocumentReader.ReadAsync(" "));
-		await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => PdfDocumentReader.ReadAsync(text, -1));
+		Assert.Null(await PdfDocumentReader.ReadAsync(text, cancellationToken: TestContext.Current.CancellationToken));
+		Assert.Null(await PdfDocumentReader.ReadAsync(text + ".missing", cancellationToken: TestContext.Current.CancellationToken));
+		await Assert.ThrowsAsync<ArgumentException>(() => PdfDocumentReader.ReadAsync(" ", cancellationToken: TestContext.Current.CancellationToken));
+		await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => PdfDocumentReader.ReadAsync(text, -1, cancellationToken: TestContext.Current.CancellationToken));
 	}
 
 	/// <summary>
