@@ -64,9 +64,10 @@ public sealed class PdfThumbnailImageView : UIImageView
 	public event Action? BoxChanged;
 
 	/// <summary>
-	/// Gets the pixels for one point of the screen of the view.
+	/// Gets the pixels for one point of the screen of the view: from its traits, or the screen of its window, or 2 (the
+	/// screens of today) before it is in a window.
 	/// </summary>
-	public double PixelScale => TraitCollection.DisplayScale > 0 ? TraitCollection.DisplayScale : UIScreen.MainScreen.Scale;
+	public double PixelScale => TraitCollection.DisplayScale > 0 ? TraitCollection.DisplayScale : Window?.WindowScene?.Screen.Scale ?? 2;
 
 	/// <summary>
 	/// Lays out the view: a new size draws the thumbnail again.
