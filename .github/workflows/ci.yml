@@ -51,13 +51,12 @@ jobs:
           VERSION=$(dotnet msbuild src/Plugin.Maui.AdvancedPdf -getProperty:Version)
           scripts/pack.sh "$VERSION-ci.${{ github.run_number }}"
 
-      # Mac Catalyst on .NET 10: the app of .NET 11 for Apple needs the Xcode of its SDK exactly, which the runner may not
-      # have yet (the library builds for .NET 11 in the step above)
-      - name: Showcase (Android on both .NET versions, Mac Catalyst)
+      # The showcase on Android only: an Apple app needs the Xcode and the workload of its SDK exactly, which the runner
+      # does not always have (the library builds for iOS and Mac Catalyst, on both .NET versions, in the step above)
+      - name: Showcase (Android on both .NET versions)
         run: |
           dotnet build samples/AdvancedPdf.Showcase -f net10.0-android -c Release
           dotnet build samples/AdvancedPdf.Showcase -f net11.0-android -c Release
-          dotnet build samples/AdvancedPdf.Showcase -f net10.0-maccatalyst -c Release
 
       - uses: actions/upload-artifact@v7
         with:
