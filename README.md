@@ -10,7 +10,6 @@
 ![.NET](https://img.shields.io/badge/.NET-10%20%7C%2011-512BD4)
 ![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20iOS%20%7C%20Mac%20Catalyst-3D3AC4)
 ![Windows](https://img.shields.io/badge/Windows-preview-FFB020)
-![Native binaries](https://img.shields.io/badge/native%20binaries-none-22A06B)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-22A06B.svg)](https://github.com/m1ksoftware/Plugin.Maui.AdvancedPdf/blob/main/LICENSE)
 
 </div>
