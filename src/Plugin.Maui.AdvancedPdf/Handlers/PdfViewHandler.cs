@@ -31,6 +31,7 @@ using PlatformDocument = System.Object;
 using PlatformView = System.Object;
 #endif
 using Microsoft.Maui.Handlers;
+using Plugin.Maui.AdvancedPdf.Annotations;
 using Plugin.Maui.AdvancedPdf.Security;
 
 namespace Plugin.Maui.AdvancedPdf.Handlers;
@@ -71,6 +72,8 @@ public partial class PdfViewHandler : ViewHandler<PdfView, PlatformView>
 		[nameof(PdfView.PageSpread)] = MapOptions,
 		[nameof(PdfView.PageMode)] = MapOptions,
 		[nameof(PdfView.NightMode)] = MapNightMode,
+		[nameof(PdfView.AnnotationMode)] = MapAnnotations,
+		[nameof(PdfView.AnnotationTool)] = MapAnnotations,
 	};
 
 	/// <summary>
@@ -182,6 +185,7 @@ public partial class PdfViewHandler : ViewHandler<PdfView, PlatformView>
 		this.searching = null;
 		this.opening?.Cancel();
 		this.opening = null;
+		this.StopReadingAnnotations();
 		this.CloseDocument();
 		this.ReleaseSourceFile();
 		base.DisconnectHandler(platformView);
@@ -375,6 +379,7 @@ public partial class PdfViewHandler : ViewHandler<PdfView, PlatformView>
 		this.opening?.Cancel();
 		var cancellation = new CancellationTokenSource();
 		this.opening = cancellation;
+		this.StopReadingAnnotations();
 		this.CloseDocument();
 
 		PdfView? view = VirtualView;
@@ -430,11 +435,16 @@ public partial class PdfViewHandler : ViewHandler<PdfView, PlatformView>
 			this.filePath = path;
 		}
 
+		string? opened = null;
 		PdfOpenResult<PlatformDocument> result;
 		try
 		{
 			result = await PdfOpenFlow.OpenAsync<PlatformDocument>(
-				(password, token) => this.OpenPlatformAsync(path, password, token),
+				(password, token) =>
+				{
+					opened = password;
+					return this.OpenPlatformAsync(path, password, token);
+				},
 				view.RequestPasswordAsync,
 				cancellation.Token);
 		}
@@ -470,8 +480,15 @@ public partial class PdfViewHandler : ViewHandler<PdfView, PlatformView>
 				return;
 			}
 
+			this.OpeningPassword = opened;
 			VirtualView.SetLoaded(pages);
 			this.OnDocumentShown();
+			this.ReadAnnotations();
+			if (VirtualView is { AnnotationMode: not PdfAnnotationMode.None } shown)
+			{
+				// A tool works on a document shown: the one given before is applied now
+				this.ApplyAnnotations(shown);
+			}
 		}
 		else
 		{

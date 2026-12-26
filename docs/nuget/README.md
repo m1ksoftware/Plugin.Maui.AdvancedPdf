@@ -13,6 +13,8 @@ adds no PDFium, Skia or WebView, and needs no license key.
   with the SDK extension), and a decrypted temporary copy on older versions.
 - **Search, text selection, outline and links** on Android 7–16 and iOS.
 - **Thumbnails** (`PdfThumbnail`) in any layout, virtualized in a `CollectionView`.
+- **Annotations**: highlight, underline, strikeout, ink, notes, free text and shapes, with undo and an eraser, saved in the
+  file as standard PDF annotations that other readers show and change.
 - **Handwritten signatures** (`PdfSigner`): vector strokes or images, placed on a new page, in a signature field, on an
   annotation, in a fixed area, in every signature field at once, in a box the user drags on the page
   (`PdfSignaturePlacer`) or by a rule of your own; an optional seal with the fingerprint of the document. Optional label and time of signing, and protected output

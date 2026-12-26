@@ -602,6 +602,68 @@ public sealed class PdfSignatureDocument
 	}
 
 	/// <summary>
+	/// Tells whether the document has a digital signature, which stops being valid when the document is written again: also
+	/// one without a place on the pages, one missing from the form, or one of who certified the document.
+	/// </summary>
+	/// <returns><see langword="true"/> when it has.</returns>
+	internal bool HasDigitalSignature()
+	{
+		// The second flag of the form asks to only add to the file. The first one is no sign: there can be empty fields
+		PdfDictionary.DictionaryElements catalog = this.document.Internals.Catalog.Elements;
+		var form = Resolve(catalog["/AcroForm"]) as PdfDictionary;
+		if (Resolve(catalog["/Perms"]) is PdfDictionary { Elements.Count: > 0 } || (form != null && Resolve(form.Elements["/SigFlags"]) is PdfInteger flags && (flags.Value & 2) != 0))
+		{
+			return true;
+		}
+
+		var known = new HashSet<PdfDictionary>(ReferenceEqualityComparer.Instance);
+		var waiting = new Stack<(PdfDictionary Field, bool IsSignature, bool HasValue)>();
+		Add(form?.Elements["/Fields"], false, false);
+		if (Look())
+		{
+			return true;
+		}
+
+		// After the form: there the fields shown on the pages take what is of their parents
+		for (int i = 0; i < this.document.PageCount; i++)
+		{
+			Add(this.document.Pages[i].Elements["/Annots"], false, false);
+		}
+
+		return Look();
+
+		bool Look()
+		{
+			while (waiting.TryPop(out (PdfDictionary Field, bool IsSignature, bool HasValue) next))
+			{
+				// The kind and the value of a field are of its kids too
+				PdfDictionary.DictionaryElements elements = next.Field.Elements;
+				bool signature = Resolve(elements["/FT"]) switch { PdfName kind => kind.Value == "/Sig", PdfNameObject kind => kind.Value == "/Sig", _ => next.IsSignature };
+				bool value = next.HasValue || Resolve(elements["/V"]) is PdfDictionary;
+				if (signature && value)
+				{
+					return true;
+				}
+
+				Add(elements["/Kids"], signature, value);
+			}
+
+			return false;
+		}
+
+		void Add(PdfItem? list, bool signature, bool value)
+		{
+			foreach (PdfDictionary field in (Resolve(list) as PdfArray)?.Elements.Select(Resolve).OfType<PdfDictionary>() ?? [])
+			{
+				if (known.Add(field))
+				{
+					waiting.Push((field, signature, value));
+				}
+			}
+		}
+	}
+
+	/// <summary>
 	/// Gives the fields at the root of the form.
 	/// </summary>
 	/// <returns>The array, or <see langword="null"/> without a form.</returns>

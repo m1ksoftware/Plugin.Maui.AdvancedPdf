@@ -35,8 +35,13 @@ namespace Plugin.Maui.AdvancedPdf.Platforms.iOS;
 /// The pages fit the width (at most <c>MaxPageWidth</c>) and zoom up to <c>MaxZoom</c> times; a new width (rotation,
 /// split view) fits them again. PDFKit draws the pages on white: <c>PageBackgroundColor</c> is not used on iOS.
 /// </remarks>
-public sealed class PdfDocumentView : UIView
+public sealed partial class PdfDocumentView : UIView
 {
+	/// <summary>
+	/// The recognizers that turn the page shown alone.
+	/// </summary>
+	private readonly List<UISwipeGestureRecognizer> pageSwipes = [];
+
 	/// <summary>
 	/// The PDFKit view.
 	/// </summary>
@@ -249,6 +254,7 @@ public sealed class PdfDocumentView : UIView
 				ShouldRecognizeSimultaneously = (_, _) => true,
 			};
 			this.pdfView.AddGestureRecognizer(swipe);
+			this.pageSwipes.Add(swipe);
 		}
 	}
 
@@ -305,6 +311,9 @@ public sealed class PdfDocumentView : UIView
 	public void SetDocument(PdfDocument? document)
 	{
 		this.SetSearchResults(null);
+
+		this.editor?.Cancel();
+		this.annotatedPages.Clear();
 
 		// Reset before the document is set: PDFKit may scroll (and the observers run) while it is set
 		this.fittedWidth = 0;
@@ -661,6 +670,11 @@ public sealed class PdfDocumentView : UIView
 		base.LayoutSubviews();
 		this.pdfView.Frame = Bounds;
 		this.nightOverlay.Frame = Bounds;
+		if (this.overlay != null)
+		{
+			this.overlay.Frame = Bounds;
+		}
+
 		this.FitPages();
 		this.ObserveScrolling();
 		this.CheckReachedEnd();
@@ -794,10 +808,15 @@ public sealed class PdfDocumentView : UIView
 		{
 			this.CheckReachedEnd();
 			this.ScheduleSettle();
+			this.OnAnnotationsScrolled();
 		});
 		UIPanGestureRecognizer pan = scroll.PanGestureRecognizer;
 		this.panToken = pan.AddTarget(() => this.OnPan(pan));
 		this.pannedScroll = scroll;
+		if (this.editor != null)
+		{
+			this.ApplyAnnotationTool();
+		}
 	}
 
 	/// <summary>
@@ -888,7 +907,7 @@ public sealed class PdfDocumentView : UIView
 	/// <param name="direction">The direction of the swipe.</param>
 	private void OnSwipe(UISwipeGestureRecognizerDirection direction)
 	{
-		if (this.arrangement.Mode != PdfPageMode.SinglePage || this.fit <= 0)
+		if (this.arrangement.Mode != PdfPageMode.SinglePage || this.fit <= 0 || (this.editor != null && this.annotationRecognizer?.TookLastTouch == true && !this.editor.HasTool))
 		{
 			return;
 		}
@@ -1286,6 +1305,11 @@ public sealed class PdfDocumentView : UIView
 	/// <param name="recognizer">The recognizer.</param>
 	private void OnTap(UITapGestureRecognizer recognizer)
 	{
+		if (this.editor != null && (this.editor.HasTool || this.annotationRecognizer?.TookLastTouch == true))
+		{
+			return;
+		}
+
 		PdfDocument? document = this.pdfView.Document;
 		CGPoint location = recognizer.LocationInView(this.pdfView);
 		PdfPage? page = document == null ? null : this.pdfView.GetPage(location, false);
@@ -1295,15 +1319,19 @@ public sealed class PdfDocumentView : UIView
 		}
 
 		CGPoint point = this.pdfView.ConvertPointToPage(location, page);
+		(double x, double y) = SpaceOf(page).ToDisplay(point.X, point.Y);
+		if (this.editor?.Tap((int)document.GetPageIndex(page) + 1, new(x, y), this.Reach) == true)
+		{
+			return;
+		}
+
 		PdfAnnotation? annotation = page.GetAnnotation(point);
 		if (annotation != null && (annotation.Url != null || annotation.Destination != null || annotation.Action != null))
 		{
 			return;
 		}
 
-		PdfPageSpace space = SpaceOf(page);
-		(double x, double y) = space.ToDisplay(point.X, point.Y);
-		Layout.PdfSize size = space.DisplaySize;
+		Layout.PdfSize size = SpaceOf(page).DisplaySize;
 		if (x >= 0 && y >= 0 && x <= size.Width && y <= size.Height)
 		{
 			this.PageTapped?.Invoke((int)document.GetPageIndex(page) + 1, x, y);
@@ -1556,8 +1584,9 @@ public sealed class PdfDocumentView : UIView
 			this.CurrentPageChanged?.Invoke(current);
 		}
 
-		// Turned one by one, a new page may come without scrolling: the end looked at here too
+		// Turned one by one, a new page may come without scrolling: the end and the annotations looked at here too
 		this.CheckReachedEnd();
+		this.OnAnnotationsScrolled();
 	}
 
 	/// <summary>

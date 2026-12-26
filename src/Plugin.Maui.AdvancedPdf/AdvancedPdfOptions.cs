@@ -41,7 +41,8 @@ public sealed class AdvancedPdfOptions
 	/// Gets or sets the largest file whose text the library reads with PdfPig on Android (default 64 MB), for the search,
 	/// the links, the selection and the outline: the reader keeps the file in memory. On Android 15+ the search and the
 	/// links of larger files come from the engine of the system (ignoring case but not accents), without selection or
-	/// outline; before Android 15 larger files have no text. iOS and Mac Catalyst use PDFKit, without limit.
+	/// outline; before Android 15 larger files have no text. iOS and Mac Catalyst use PDFKit, without limit. On every
+	/// platform it is also the largest file whose annotations are read.
 	/// </summary>
 	public long MaxTextFileSize { get; set; } = 64L * 1024 * 1024;
 
@@ -76,7 +77,8 @@ public sealed class AdvancedPdfOptions
 	/// <summary>
 	/// Registers a font for the texts of the signatures (<see cref="Signing.PdfSignatureText"/>): a TrueType or OpenType
 	/// file, read once when first used and embedded in the signed documents (only the letters used). The library has no
-	/// fonts of its own; the first one registered is the default.
+	/// fonts of its own; the first one registered is the default, also for the annotations with letters that Helvetica
+	/// does not have.
 	/// </summary>
 	/// <param name="family">The name the texts use for it.</param>
 	/// <param name="open">Opens the file, e.g. <c>() =&gt; FileSystem.OpenAppPackageFileAsync("OpenSans-Regular.ttf")</c>.</param>

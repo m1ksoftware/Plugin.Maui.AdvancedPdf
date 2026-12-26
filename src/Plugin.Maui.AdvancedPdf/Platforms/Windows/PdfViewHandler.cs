@@ -20,6 +20,7 @@
 using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.Maui.Platform;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Plugin.Maui.AdvancedPdf.Annotations;
 using Plugin.Maui.AdvancedPdf.Layout;
 using Plugin.Maui.AdvancedPdf.Platforms.Windows;
 using Plugin.Maui.AdvancedPdf.Security;
@@ -52,6 +53,12 @@ public partial class PdfViewHandler
 	/// Draws one thumbnail at a time.
 	/// </summary>
 	private SemaphoreSlim? thumbnailGate;
+
+	/// <summary>
+	/// A copy of the document shown without the annotations the library draws: the engine may draw them too. Kept only when
+	/// the file has some.
+	/// </summary>
+	private WindowsPdfDocument? plain;
 
 	/// <summary>
 	/// Gives where the view is in the document.
@@ -180,6 +187,85 @@ public partial class PdfViewHandler
 		platformView.ZoomChanged -= this.OnZoomChanged;
 		platformView.ReachedEnd -= this.OnReachedEnd;
 		platformView.DescribePage = null;
+		platformView.SetEditor(null);
+		if (VirtualView is { } view)
+		{
+			view.Editor.TextReader = null;
+		}
+	}
+
+	/// <summary>
+	/// Gives the areas of the text selected: no selection of the text on Windows yet.
+	/// </summary>
+	/// <returns>None.</returns>
+	internal IReadOnlyList<(int Page, IReadOnlyList<Rect> Areas)> GetSelectionAreas() => [];
+
+	/// <summary>
+	/// Shows the annotations in the native view, with the tool of the view.
+	/// </summary>
+	/// <param name="view">The view.</param>
+	partial void ApplyAnnotations(PdfView view)
+	{
+		view.Editor.TextReader = this.ReadTextAreasAsync;
+		bool shows = view.AnnotationMode != PdfAnnotationMode.None;
+		Native?.SetEditor(shows ? view.Editor : null);
+		Native?.SetPlainDocument(shows ? this.plain : null);
+	}
+
+	/// <summary>
+	/// Draws again the annotations of a page (the thumbnails show the pages as the engine draws them).
+	/// </summary>
+	/// <param name="page">The page, from 1; 0 for every page.</param>
+	partial void InvalidateAnnotations(int page) => Native?.RefreshAnnotations(page);
+
+	/// <summary>
+	/// The file has annotations: the pages are drawn from a copy without them, or a drawing moved would be seen twice.
+	/// </summary>
+	/// <param name="path">The file.</param>
+	/// <param name="password">The password that opened it.</param>
+	/// <param name="cancellation">Canceled when the document is no longer shown.</param>
+	async partial void OnAnnotationsRead(string path, string? password, CancellationToken cancellation)
+	{
+		WindowsPdfDocument? made = null;
+		try
+		{
+			byte[]? copy = await PdfAnnotationFile.CopyWithoutAnnotationsAsync(path, password, cancellation);
+			made = copy == null ? null : await WindowsPdfDocument.OpenAsync(copy, path, password);
+		}
+		catch (Exception exception) when (exception is OperationCanceledException or OutOfMemoryException)
+		{
+			// Too large for a second copy: the pages stay as the engine draws them
+			return;
+		}
+
+		if (made == null)
+		{
+			return;
+		}
+
+		if (cancellation.IsCancellationRequested || made.PageCount != this.shown?.PageCount || VirtualView is not { } view)
+		{
+			made.Dispose();
+			return;
+		}
+
+		this.plain = made;
+		if (view.AnnotationMode != PdfAnnotationMode.None)
+		{
+			Native?.SetPlainDocument(made);
+		}
+	}
+
+	/// <summary>
+	/// Reads the text of a page for the tools that mark it.
+	/// </summary>
+	/// <param name="page">The page, from 1.</param>
+	/// <returns>Gives the areas of the words between two points; <see langword="null"/> without text.</returns>
+	private async Task<Func<Point, Point, IReadOnlyList<Rect>>?> ReadTextAreasAsync(int page)
+	{
+		PdfTextIndex? index = this.text;
+		PdfPageText? pageText = index == null ? null : await Task.Run(() => index.GetPage(page - 1));
+		return pageText == null || !ReferenceEquals(index, this.text) ? null : (from, to) => PdfTextSelection.AreasBetween(pageText, from, to);
 	}
 
 	/// <summary>
@@ -226,13 +312,12 @@ public partial class PdfViewHandler
 			(view.CurrentSearchHighlightColor ?? Colors.Orange).ToWindowsColor());
 
 	/// <summary>
-	/// The color of the selection: no selection of the text on Windows yet.
+	/// The color of the selection: of the frame of the annotation selected (no selection of the text on Windows yet).
 	/// </summary>
 	/// <param name="handler">The handler.</param>
 	/// <param name="view">The view.</param>
 	private static void MapSelectionColor(PdfViewHandler handler, PdfView view)
-	{
-	}
+		=> handler.Native?.SetSelectionColor((view.SelectionColor ?? Colors.CornflowerBlue).ToWindowsColor());
 
 	/// <summary>
 	/// Applies the night mode.
@@ -281,14 +366,17 @@ public partial class PdfViewHandler
 		Native?.SetDocument(null);
 		PdfTextIndex? closingText = this.text;
 		WindowsPdfDocument? closing = this.shown;
+		WindowsPdfDocument? closingPlain = this.plain;
 		this.text = null;
 		this.shown = null;
+		this.plain = null;
 		if (closingText != null || closing != null)
 		{
 			_ = Task.Run(() =>
 			{
 				closingText?.Dispose();
 				closing?.Dispose();
+				closingPlain?.Dispose();
 			});
 		}
 
@@ -333,6 +421,12 @@ public partial class PdfViewHandler
 	/// <param name="y">The point, in points from the top side of the page.</param>
 	private async void OnPageTapped(int page, double x, double y)
 	{
+		// An annotation is over the page, and over its links
+		if (VirtualView is { } view && Native is { } native && view.Editor.Tap(page + 1, new(x, y), native.ReachOn(page)))
+		{
+			return;
+		}
+
 		PdfTextIndex? index = this.text;
 		WindowsPdfDocument? document = this.shown;
 		if (index == null)

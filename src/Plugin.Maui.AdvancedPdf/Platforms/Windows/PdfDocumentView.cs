@@ -352,6 +352,9 @@ public sealed partial class PdfDocumentView : WinGrid
 	internal void SetDocument(WindowsPdfDocument? pdf)
 	{
 		this.generation++;
+		this.editor?.Cancel();
+		this.annotatedPage = -1;
+		this.plain = null;
 		this.document = pdf;
 		this.SetSearchResults(null);
 		this.ClearVisuals();
@@ -735,6 +738,7 @@ public sealed partial class PdfDocumentView : WinGrid
 		{
 			this.toldZoom = zoom;
 			this.ZoomChanged?.Invoke(zoom);
+			this.OnEditorChanged();
 		}
 
 		if (!this.reachedEnd && this.layout.IsEndVisible(visible))
@@ -766,14 +770,20 @@ public sealed partial class PdfDocumentView : WinGrid
 		};
 		var image = new WinImage { Stretch = Stretch.Fill };
 		var highlights = new Canvas { IsHitTestVisible = false };
+		var annotations = new Canvas { IsHitTestVisible = false };
 		root.Children.Add(image);
+		root.Children.Add(annotations);
 		root.Children.Add(highlights);
+		root.Clip = new RectangleGeometry { Rect = new global::Windows.Foundation.Rect(0, 0, bounds.Width, bounds.Height) };
+		this.SetManipulation(root);
 		Canvas.SetLeft(root, bounds.X);
 		Canvas.SetTop(root, bounds.Y);
 		this.content.Children.Add(root);
-		var visual = new PageVisual(root, image, highlights);
+		var visual = new PageVisual(root, image, annotations, highlights);
 		this.visuals[page] = visual;
+		this.DrawAnnotations(page, visual);
 		this.DrawHighlights(page, visual);
+		this.OnEditorChanged();
 	}
 
 	/// <summary>
@@ -792,14 +802,14 @@ public sealed partial class PdfDocumentView : WinGrid
 			while (this.NextToRender() is { } next)
 			{
 				int generationAtStart = this.generation;
-				WindowsPdfDocument? pdf = this.document;
+				WindowsPdfDocument? pdf = this.plain ?? this.document;
 				if (pdf == null)
 				{
 					break;
 				}
 
 				(byte[] Pixels, int Width, int Height)? drawn = await pdf.RenderAsync(next.Page, next.Width, this.pageColor, this.nightMode, CancellationToken.None);
-				if (generationAtStart != this.generation || !ReferenceEquals(pdf, this.document))
+				if (generationAtStart != this.generation || !ReferenceEquals(pdf, this.plain ?? this.document))
 				{
 					continue;
 				}
@@ -919,7 +929,7 @@ public sealed partial class PdfDocumentView : WinGrid
 	/// <param name="e">The tap.</param>
 	private void OnTapped(object sender, TappedRoutedEventArgs e)
 	{
-		if (this.layout == null || this.document == null)
+		if (this.layout == null || this.document == null || this.tookLastPress || this.editor?.HasTool == true)
 		{
 			return;
 		}
@@ -948,6 +958,11 @@ public sealed partial class PdfDocumentView : WinGrid
 	/// <param name="e">The tap.</param>
 	private void OnDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
 	{
+		if (this.tookLastPress || this.editor?.HasTool == true)
+		{
+			return;
+		}
+
 		double zoom = this.Zoom;
 		double target = zoom < (1 + this.doubleTapZoom) / 2 ? this.doubleTapZoom : 1;
 		global::Windows.Foundation.Point inView = e.GetPosition(this.scroller);
@@ -1188,8 +1203,9 @@ public sealed partial class PdfDocumentView : WinGrid
 	/// </summary>
 	/// <param name="root">The page, placed in the content.</param>
 	/// <param name="image">The picture.</param>
+	/// <param name="annotations">The annotations.</param>
 	/// <param name="highlights">The highlights of the search.</param>
-	private sealed class PageVisual(WinGrid root, WinImage image, Canvas highlights)
+	private sealed class PageVisual(WinGrid root, WinImage image, Canvas annotations, Canvas highlights)
 	{
 		/// <summary>
 		/// Gets the page placed in the content.
@@ -1200,6 +1216,21 @@ public sealed partial class PdfDocumentView : WinGrid
 		/// Gets the picture.
 		/// </summary>
 		public WinImage Image { get; } = image;
+
+		/// <summary>
+		/// Gets the annotations.
+		/// </summary>
+		public Canvas Annotations { get; } = annotations;
+
+		/// <summary>
+		/// Gets the annotations as they are drawn, one for each child of <see cref="Annotations"/>.
+		/// </summary>
+		public List<Plugin.Maui.AdvancedPdf.Annotations.PdfAnnotation> Drawn { get; } = [];
+
+		/// <summary>
+		/// Gets or sets a value indicating whether the annotations are drawn with the colors inverted.
+		/// </summary>
+		public bool IsNight { get; set; }
 
 		/// <summary>
 		/// Gets the highlights of the search.

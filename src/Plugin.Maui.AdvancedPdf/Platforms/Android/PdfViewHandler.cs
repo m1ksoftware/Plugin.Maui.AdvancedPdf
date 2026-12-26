@@ -19,6 +19,7 @@
 
 using Android.Graphics;
 using Microsoft.Maui.Platform;
+using Plugin.Maui.AdvancedPdf.Annotations;
 using Plugin.Maui.AdvancedPdf.Layout;
 using Plugin.Maui.AdvancedPdf.Platforms.Android;
 using Plugin.Maui.AdvancedPdf.Security;
@@ -50,6 +51,11 @@ public partial class PdfViewHandler
 	/// Draws one thumbnail at a time: the others wait without holding a thread.
 	/// </summary>
 	private SemaphoreSlim? thumbnailGate;
+
+	/// <summary>
+	/// Counts the changes of the annotations: a thumbnail drawn before the last one is not kept.
+	/// </summary>
+	private int annotationsVersion;
 
 	/// <summary>
 	/// Gives where the view is in the document.
@@ -126,7 +132,9 @@ public partial class PdfViewHandler
 				return cached;
 			}
 
-			Bitmap? bitmap = await Task.Run(() => DrawThumbnail(document, page, width, height, pageColor), cancellationToken);
+			int version = this.annotationsVersion;
+			IReadOnlyList<PdfAnnotation> annotations = VirtualView is { AnnotationMode: not PdfAnnotationMode.None } view ? view.Annotations.OnPage(page) : [];
+			Bitmap? bitmap = await Task.Run(() => DrawThumbnail(document, page, width, height, pageColor, annotations), cancellationToken);
 			if (bitmap != null && !ReferenceEquals(document, this.shown))
 			{
 				// The document was closed meanwhile: the thumbnail is of no use
@@ -135,7 +143,7 @@ public partial class PdfViewHandler
 				return null;
 			}
 
-			if (bitmap != null)
+			if (bitmap != null && version == this.annotationsVersion)
 			{
 				cache.Add((page, width, height), bitmap);
 			}
@@ -183,6 +191,55 @@ public partial class PdfViewHandler
 		platformView.ZoomChanged -= this.OnZoomChanged;
 		platformView.ReachedEnd -= this.OnReachedEnd;
 		platformView.DescribePage = null;
+		platformView.SetEditor(null);
+		if (VirtualView is { } view)
+		{
+			view.Editor.TextReader = null;
+		}
+	}
+
+	/// <summary>
+	/// Gives the areas of the text selected.
+	/// </summary>
+	/// <returns>The page, from 1, with one area for each line; none without selection.</returns>
+	internal IReadOnlyList<(int Page, IReadOnlyList<Microsoft.Maui.Graphics.Rect> Areas)> GetSelectionAreas()
+		=> Native?.GetSelection() is { } selected ? [(selected.Page + 1, [.. selected.Lines.Select(line => new Microsoft.Maui.Graphics.Rect(line.X, line.Y, line.Width, line.Height))])] : [];
+
+	/// <summary>
+	/// Shows the annotations in the native view, with the tool of the view.
+	/// </summary>
+	/// <param name="view">The view.</param>
+	partial void ApplyAnnotations(PdfView view)
+	{
+		view.Editor.TextReader = this.ReadTextAreasAsync;
+		Native?.SetEditor(view.AnnotationMode == PdfAnnotationMode.None ? null : view.Editor);
+		if (view.Editor.HasTool)
+		{
+			Native?.ClearSelection();
+		}
+	}
+
+	/// <summary>
+	/// Draws again the annotations of a page, also in its thumbnails.
+	/// </summary>
+	/// <param name="page">The page, from 1; 0 for every page.</param>
+	partial void InvalidateAnnotations(int page)
+	{
+		this.annotationsVersion++;
+		this.thumbnails?.RemoveWhere(key => page == 0 || key.Page == page);
+		Native?.Invalidate();
+	}
+
+	/// <summary>
+	/// Reads the text of a page for the tools that mark it.
+	/// </summary>
+	/// <param name="page">The page, from 1.</param>
+	/// <returns>Gives the areas of the words between two points; <see langword="null"/> without text.</returns>
+	private async Task<Func<Microsoft.Maui.Graphics.Point, Microsoft.Maui.Graphics.Point, IReadOnlyList<Microsoft.Maui.Graphics.Rect>>?> ReadTextAreasAsync(int page)
+	{
+		AndroidPdfText? index = this.text;
+		PdfPageText? pageText = index == null ? null : await Task.Run(() => index.GetPage(page - 1));
+		return pageText == null || !ReferenceEquals(index, this.text) ? null : (from, to) => PdfTextSelection.AreasBetween(pageText, from, to);
 	}
 
 	/// <summary>
@@ -282,16 +339,25 @@ public partial class PdfViewHandler
 	/// <param name="width">The width, in pixels.</param>
 	/// <param name="height">The height, in pixels.</param>
 	/// <param name="pageColor">The color under the page.</param>
+	/// <param name="annotations">The annotations of the page.</param>
 	/// <returns>The bitmap, or <see langword="null"/> when the document is closed or the engine cannot draw it.</returns>
-	private static Bitmap? DrawThumbnail(AndroidPdfDocument document, int page, int width, int height, global::Android.Graphics.Color pageColor)
+	private static Bitmap? DrawThumbnail(AndroidPdfDocument document, int page, int width, int height, global::Android.Graphics.Color pageColor, IReadOnlyList<PdfAnnotation> annotations)
 	{
 		Bitmap? bitmap = null;
 		try
 		{
 			bitmap = Bitmap.CreateBitmap(width, height, Bitmap.Config.Argb8888!)!;
 			bitmap.EraseColor(pageColor);
-			if (document.Render(page - 1, bitmap, width / document.PageSizes[page - 1].Width, 0, 0))
+			double scale = width / document.PageSizes[page - 1].Width;
+			if (document.Render(page - 1, bitmap, scale, 0, 0))
 			{
+				if (annotations.Count > 0)
+				{
+					using var canvas = new Canvas(bitmap);
+					using var painter = new PdfAnnotationPainter();
+					painter.Draw(canvas, annotations, 0, 0, (float)scale, width, height, false);
+				}
+
 				return bitmap;
 			}
 		}
@@ -396,6 +462,12 @@ public partial class PdfViewHandler
 	/// <param name="y">The point, in points from the top side of the page.</param>
 	private async void OnPageTapped(int page, double x, double y)
 	{
+		// An annotation is over the page, and over its links
+		if (VirtualView is { } view && Native is { } native && view.Editor.Tap(page + 1, new(x, y), native.ReachOn(page)))
+		{
+			return;
+		}
+
 		AndroidPdfText? index = this.text;
 		AndroidPdfDocument? document = this.shown;
 		if (index == null || !index.HasLinks)

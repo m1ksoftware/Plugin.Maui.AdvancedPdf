@@ -82,26 +82,6 @@ public partial class CatalogPage : ContentPage
 	}
 
 	/// <summary>
-	/// Copies a sample of the package to the cache, where the viewer opens it by path (again when the app has a newer one).
-	/// </summary>
-	/// <param name="asset">The file in the package.</param>
-	/// <returns>The path of the copy.</returns>
-	private static async Task<string> CopySampleAsync(string asset)
-	{
-		string path = Path.Combine(FileSystem.CacheDirectory, "samples", asset);
-		Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-		await using Stream source = await FileSystem.OpenAppPackageFileAsync(asset);
-		using var buffer = new MemoryStream();
-		await source.CopyToAsync(buffer);
-		if (!File.Exists(path) || new FileInfo(path).Length != buffer.Length)
-		{
-			await File.WriteAllBytesAsync(path, buffer.ToArray());
-		}
-
-		return path;
-	}
-
-	/// <summary>
 	/// Opens the tapped document.
 	/// </summary>
 	/// <param name="sender">The card of the document.</param>
@@ -124,8 +104,12 @@ public partial class CatalogPage : ContentPage
 		switch (document.Kind)
 		{
 			case SampleKind.File:
-				string path = await CopySampleAsync(document.Location!);
+				string path = await SampleFiles.OpenAsync(document.Location!);
 				await Navigation.PushAsync(new ViewerPage(PdfSource.FromFile(path), document.Title, path));
+				break;
+			case SampleKind.Annotations:
+				string annotated = await SampleFiles.OpenAsync(document.Location!);
+				await Navigation.PushAsync(new AnnotationsPage(annotated, document.Title));
 				break;
 			case SampleKind.Terms:
 				await Navigation.PushAsync(new ViewerPage(PdfSource.FromAppPackage(document.Location!), document.Title, terms: true));

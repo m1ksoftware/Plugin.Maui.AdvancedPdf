@@ -41,6 +41,11 @@ internal readonly record struct PdfSelectionRange(int Start, int End)
 internal static class PdfTextSelection
 {
 	/// <summary>
+	/// How far from a text a finger can start to mark it, in points.
+	/// </summary>
+	private const double StartDistance = 18;
+
+	/// <summary>
 	/// Finds the character at a point of the page.
 	/// </summary>
 	/// <param name="page">The text of the page.</param>
@@ -92,7 +97,18 @@ internal static class PdfTextSelection
 	public static PdfSelectionRange WordAt(PdfPageText page, int index)
 	{
 		ArgumentNullException.ThrowIfNull(page);
-		string text = page.Text;
+		return WordAt(page.Text, index);
+	}
+
+	/// <summary>
+	/// Gives the word of a character: the characters around it up to the spaces.
+	/// </summary>
+	/// <param name="text">The text.</param>
+	/// <param name="index">The character.</param>
+	/// <returns>The word; empty for a space.</returns>
+	public static PdfSelectionRange WordAt(string text, int index)
+	{
+		ArgumentNullException.ThrowIfNull(text);
 		if (index < 0 || index >= text.Length || char.IsWhiteSpace(text[index]))
 		{
 			return new(Math.Max(index, 0), Math.Max(index, 0));
@@ -129,6 +145,34 @@ internal static class PdfTextSelection
 
 		int anchor = movingStart ? range.End - 1 : range.Start;
 		return new(Math.Min(anchor, index), Math.Max(anchor, index) + 1);
+	}
+
+	/// <summary>
+	/// Gives the areas of the words between two points of a page, as a highlighter marks them.
+	/// </summary>
+	/// <param name="page">The text of the page.</param>
+	/// <param name="from">Where the finger started.</param>
+	/// <param name="to">Where the finger is.</param>
+	/// <returns>One area for each line; none when the finger did not start near a text.</returns>
+	public static IReadOnlyList<Rect> AreasBetween(PdfPageText page, Point from, Point to)
+	{
+		ArgumentNullException.ThrowIfNull(page);
+		int first = HitTest(page, from.X, from.Y, nearest: true);
+		if (first < 0)
+		{
+			return [];
+		}
+
+		PdfRect near = page.BoundsOf(first);
+		if (!new Rect(near.X, near.Y, near.Width, near.Height).Inflate(StartDistance, StartDistance).Contains(from))
+		{
+			return [];
+		}
+
+		int last = from == to ? first : HitTest(page, to.X, to.Y, nearest: true);
+		PdfSelectionRange start = WordAt(page, Math.Min(first, last));
+		PdfSelectionRange end = WordAt(page, Math.Max(first, last));
+		return [.. PdfTextSearch.LineBounds(page, start.Start, end.End - start.Start).Select(line => new Rect(line.X, line.Y, line.Width, line.Height))];
 	}
 
 	/// <summary>

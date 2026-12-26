@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  File:        AnnotationsPage.xaml
+  Project:     AdvancedPdf.Showcase
+  Created:     2026-12-26
+  Author:      Michele Nucci
+
+  Copyright (c) 2026 Michele Nucci
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance
+  with the License. You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software distributed under the License is distributed
+  on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for
+  the specific language governing permissions and limitations under the License.
+-->
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:models="clr-namespace:AdvancedPdf.Showcase.Models"
+             xmlns:pdf="clr-namespace:Plugin.Maui.AdvancedPdf;assembly=Plugin.Maui.AdvancedPdf"
+             x:Class="AdvancedPdf.Showcase.Pages.AnnotationsPage"
+             x:Name="Page">
+
+    <!-- Every kind of annotation, by hand: the tools and the style at the bottom, the text of notes asked in the page, the
+         annotation selected with its commands; in the menu the list, the thumbnails, reading only, sharing a copy. -->
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem x:Name="UndoItem" Text="Undo" IconImageSource="icon_undo.png" Clicked="OnUndoClicked" AutomationId="Undo" />
+        <ToolbarItem x:Name="RedoItem" Text="Redo" IconImageSource="icon_redo.png" Clicked="OnRedoClicked" AutomationId="Redo" />
+        <ToolbarItem x:Name="SaveItem" Text="Save" IconImageSource="icon_save.png" Clicked="OnSaveClicked" AutomationId="SaveAnnotations" />
+        <ToolbarItem Text="More" IconImageSource="icon_more.png" Clicked="OnMoreClicked" AutomationId="MoreButton" />
+    </ContentPage.ToolbarItems>
+
+    <Grid RowDefinitions="*,Auto,Auto,Auto,Auto">
+        <pdf:PdfView x:Name="Viewer"
+                     AutomationId="Viewer"
+                     PagePadding="12"
+                     PageSpacing="10"
+                     MaxPageWidth="900"
+                     SelectionColor="#5B5BF7"
+                     AnnotationMode="Edit"
+                     AnnotationAuthor="Showcase"
+                     PageDescriptionFormat="Page {0} of {1}" />
+
+        <Label x:Name="MessageLabel" Style="{StaticResource Secondary}" FontSize="15" HorizontalOptions="Center" VerticalOptions="Center"
+               HorizontalTextAlignment="Center" Margin="32,0" InputTransparent="True" Text="Opening the document…" />
+
+        <!-- What to do with the tool -->
+        <Border x:Name="HintPill" InputTransparent="True" HorizontalOptions="Center" VerticalOptions="End" Margin="16,0,16,12" Padding="12,6"
+                BackgroundColor="#CC1C1B29" StrokeThickness="0" StrokeShape="RoundRectangle 13">
+            <Label x:Name="HintLabel" TextColor="White" FontSize="13" HorizontalTextAlignment="Center" />
+        </Border>
+
+        <!-- The thumbnails, with the annotations -->
+        <CollectionView x:Name="Thumbnails" Grid.Row="1" IsVisible="False" AutomationId="Thumbnails" HeightRequest="130" SelectionMode="None"
+                        BackgroundColor="{StaticResource Surface}">
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Horizontal" ItemSpacing="4" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="models:PageItem">
+                    <Grid Padding="8,12">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnThumbnailTapped" />
+                        </Grid.GestureRecognizers>
+                        <Border StrokeShape="RoundRectangle 4" Stroke="{StaticResource Line}" StrokeThickness="1" BackgroundColor="White"
+                                HeightRequest="104" HorizontalOptions="Center">
+                            <pdf:PdfThumbnail Viewer="{x:Reference Viewer}" Page="{Binding Number}" />
+                        </Border>
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <!-- The text selected with a long press: marked with AnnotateSelection -->
+        <Grid x:Name="SelectionBar" Grid.Row="2" IsVisible="False" Padding="16,6,8,6" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="4"
+              BackgroundColor="{StaticResource PrimarySoft}">
+            <Label x:Name="SelectionLabel" LineBreakMode="TailTruncation" VerticalOptions="Center" FontSize="14" />
+            <ImageButton Grid.Column="1" Source="icon_highlight.png" Style="{StaticResource IconButton}" Clicked="OnMarkSelectionClicked"
+                         CommandParameter="Highlight" SemanticProperties.Description="Highlight the selection" AutomationId="SelectionHighlight" />
+            <ImageButton Grid.Column="2" Source="icon_underline.png" Style="{StaticResource IconButton}" Clicked="OnMarkSelectionClicked"
+                         CommandParameter="Underline" SemanticProperties.Description="Underline the selection" AutomationId="SelectionUnderline" />
+            <ImageButton Grid.Column="3" Source="icon_strikeout.png" Style="{StaticResource IconButton}" Clicked="OnMarkSelectionClicked"
+                         CommandParameter="StrikeOut" SemanticProperties.Description="Strike out the selection" AutomationId="SelectionStrikeOut" />
+            <ImageButton Grid.Column="4" Source="icon_squiggly.png" Style="{StaticResource IconButton}" Clicked="OnMarkSelectionClicked"
+                         CommandParameter="Squiggly" SemanticProperties.Description="Mark the selection with a wavy line" AutomationId="SelectionSquiggly" />
+        </Grid>
+
+        <!-- The annotation selected (SelectedAnnotation) -->
+        <Grid x:Name="AnnotationBar" Grid.Row="3" IsVisible="False" Padding="16,6,8,6" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8"
+              BackgroundColor="{StaticResource PrimarySoft}">
+            <Label x:Name="AnnotationLabel" MaxLines="2" LineBreakMode="TailTruncation" VerticalOptions="Center" FontSize="14" />
+            <Button Grid.Column="1" Text="Text…" Clicked="OnEditTextClicked" AutomationId="EditAnnotationText" />
+            <Button Grid.Column="2" Text="Delete" Clicked="OnDeleteClicked" AutomationId="DeleteAnnotation" />
+        </Grid>
+
+        <VerticalStackLayout x:Name="ToolPanel" Grid.Row="4" BackgroundColor="{StaticResource Surface}" Padding="0,8,0,6" Spacing="6">
+            <!-- The style of the new annotations, and of the one selected -->
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Padding="12,0">
+                <Button x:Name="ColorTargetButton" Text="Color" Style="{StaticResource SecondaryButton}" Clicked="OnColorTargetClicked"
+                        FontSize="13" Padding="12,4" MinimumHeightRequest="36" WidthRequest="74" AutomationId="ColorTarget" />
+                <ScrollView Grid.Column="1" Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                    <HorizontalStackLayout x:Name="Swatches" Spacing="8" VerticalOptions="Center" />
+                </ScrollView>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*,Auto,*" ColumnSpacing="6" Padding="16,0">
+                <Label x:Name="ThicknessLabel" Style="{StaticResource Secondary}" VerticalOptions="Center" WidthRequest="58" />
+                <Slider x:Name="ThicknessSlider" Grid.Column="1" Minimum="0.5" Maximum="16" Value="2" ValueChanged="OnThicknessChanged"
+                        DragCompleted="OnStyleDragCompleted" SemanticProperties.Description="Thickness" AutomationId="Thickness" />
+                <Label x:Name="OpacityLabel" Grid.Column="2" Style="{StaticResource Secondary}" VerticalOptions="Center" WidthRequest="58" />
+                <Slider x:Name="OpacitySlider" Grid.Column="3" Minimum="0.1" Maximum="1" Value="1" ValueChanged="OnOpacityChanged"
+                        DragCompleted="OnStyleDragCompleted" SemanticProperties.Description="Opacity" AutomationId="Opacity" />
+            </Grid>
+
+            <!-- The tools -->
+            <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                <HorizontalStackLayout x:Name="Tools" Padding="8,0" Spacing="2">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="models:AnnotationToolItem">
+                            <Border StrokeThickness="0" StrokeShape="RoundRectangle 12" Padding="6,7" WidthRequest="70" BackgroundColor="Transparent"
+                                    AutomationId="{Binding Title, StringFormat='Tool{0}'}" SemanticProperties.Description="{Binding Title}">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnToolTapped" />
+                                </Border.GestureRecognizers>
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsCurrent}" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{StaticResource PrimarySoft}" />
+                                    </DataTrigger>
+                                </Border.Triggers>
+                                <VerticalStackLayout Spacing="3" InputTransparent="True">
+                                    <Image Source="{Binding Icon}" WidthRequest="24" HeightRequest="24" />
+                                    <Label Text="{Binding Title}" FontSize="11" HorizontalTextAlignment="Center" LineBreakMode="NoWrap" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </HorizontalStackLayout>
+            </ScrollView>
+        </VerticalStackLayout>
+
+        <!-- The list of the annotations: a tap shows one, a tap outside closes it -->
+        <Grid x:Name="ListPanel" Grid.RowSpan="5" IsVisible="False" RowDefinitions="*,Auto">
+            <BoxView Grid.RowSpan="2" Color="#661C1B29">
+                <BoxView.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnListScrimTapped" />
+                </BoxView.GestureRecognizers>
+            </BoxView>
+            <Border Grid.Row="1" BackgroundColor="{StaticResource Surface}" StrokeThickness="0" StrokeShape="RoundRectangle 18,18,0,0"
+                    Padding="0,16,0,8" MaximumWidthRequest="640">
+                <Grid RowDefinitions="Auto,Auto">
+                    <Label x:Name="ListTitle" FontSize="18" FontAttributes="Bold" Margin="20,0,20,8" />
+                    <CollectionView x:Name="AnnotationList" Grid.Row="1" AutomationId="AnnotationList" SelectionMode="None" HeightRequest="380">
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="models:AnnotationEntry">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="20,9">
+                                    <Grid.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnEntryTapped" />
+                                    </Grid.GestureRecognizers>
+                                    <BoxView Color="{Binding Annotation.Color}" WidthRequest="14" HeightRequest="14" CornerRadius="7" VerticalOptions="Center" />
+                                    <VerticalStackLayout Grid.Column="1">
+                                        <Label Text="{Binding Title}" FontAttributes="Bold" />
+                                        <Label Text="{Binding Details}" Style="{StaticResource Secondary}" LineBreakMode="TailTruncation" />
+                                    </VerticalStackLayout>
+                                    <Label Grid.Column="2" Text="{Binding Annotation.Page, StringFormat='p. {0}'}" Style="{StaticResource Secondary}" VerticalOptions="Center" />
+                                </Grid>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- The text of a note or on the page (AnnotationTextProvider), or a password -->
+        <Grid x:Name="TextPanel" Grid.RowSpan="5" IsVisible="False" BackgroundColor="#661C1B29" SafeAreaEdges="All">
+            <Border BackgroundColor="{StaticResource Surface}" StrokeThickness="0" StrokeShape="RoundRectangle 18" Padding="20" Margin="24,40"
+                    MaximumWidthRequest="420" VerticalOptions="Start">
+                <VerticalStackLayout Spacing="12">
+                    <Label x:Name="TextTitle" FontSize="18" FontAttributes="Bold" />
+                    <Border x:Name="TextFrame" BackgroundColor="{StaticResource PageBackground}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10,0">
+                        <Editor x:Name="TextEditor" HeightRequest="110" Placeholder="Write here" AutomationId="AnnotationText" />
+                    </Border>
+                    <Border x:Name="PasswordFrame" BackgroundColor="{StaticResource PageBackground}" StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="10,0">
+                        <Entry x:Name="PasswordEntry" IsPassword="True" Placeholder="Password" ReturnType="Go" Completed="OnTextOkClicked" AutomationId="AnnotationPassword" />
+                    </Border>
+                    <HorizontalStackLayout Spacing="8" HorizontalOptions="End">
+                        <Button Text="Cancel" Style="{StaticResource SecondaryButton}" Clicked="OnTextCancelClicked" AutomationId="AnnotationTextCancel" />
+                        <Button Text="OK" Clicked="OnTextOkClicked" AutomationId="AnnotationTextOk" />
+                    </HorizontalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+    </Grid>
+</ContentPage>

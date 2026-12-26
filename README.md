@@ -18,8 +18,8 @@
   <b>A PDF viewer and toolkit for .NET MAUI that uses the PDF engines already built into the system.</b><br>
   Pages are drawn by PDFKit on iOS and Mac, <code>PdfRenderer</code> on Android and <code>Windows.Data.Pdf</code> on Windows (preview). The library adds what the systems lack: password-protected
   files, search, text selection, links and outline on <b>every Android version from 7.0</b>, documents from files,
-  streams, the app package or the web, night mode, saved positions, printing, and a complete <b>handwritten
-  signature</b> workflow: drag the signature onto the page, or sign every signature field at once. There is no PDFium,
+  streams, the app package or the web, night mode, saved positions, printing, <b>annotations</b> saved in the file, and a
+  complete <b>handwritten signature</b> workflow: drag the signature onto the page, or sign every signature field at once. There is no PDFium,
   Skia or WebView inside, and no license key.
 </p>
 
@@ -52,6 +52,9 @@
 - **A complete viewer, not just pages.** Open a file, a stream, bytes, a file of the app package or a web address (with
   your headers and an offline cache). Fit the width or the whole page, zoom from code, save the reading position and
   restore it, switch to night mode, print and share. React to taps in page coordinates and to the end of the document.
+- **Annotations that stay in the document.** Highlight, underline, strike out, draw, write notes and texts, add shapes, with
+  undo and an eraser. They are standard PDF annotations: other readers show and change them, and the ones already in the
+  file can be moved, changed and removed.
 - **Handwritten signatures.** Signing is more than pasting an image. The signature is data (pen strokes drawn as vector
   curves, or a PNG/JPEG) and a **placement rule** decides where it goes: a new page, an empty signature field, an
   annotation, a fixed area, every signature field at once, a box the user drags and resizes on the page, or your own
@@ -61,7 +64,7 @@
   data that your app turns into its own UI, in your language and design.
 - **Built for production.** It virtualizes pages, renders tiles for sharp zoom and limits bitmap memory. It supports
   TalkBack and VoiceOver, keeps the reading position on rotation, and is safe with hostile files (size limits and
-  timeouts). It is covered by 180 unit tests.
+  timeouts). It is covered by more than 200 unit tests.
 - **Free, with no strings attached.** Apache 2.0, with no registration, license key or revenue limit. The dependencies are
   permissively licensed: PdfPig (Apache 2.0) and FreePDF, the MIT continuation of PDFsharp. This library does not use
   PDFsharp itself, which is AGPL from version 6.5.
@@ -148,6 +151,21 @@
 - Thumbnails are drawn on a background thread at the control's pixel size and kept in an LRU cache shared with the
   viewer (`ThumbnailCacheSize`, 8 MB).
 - `PdfView.GetPageSize(page)` gives the page shape for your layout before anything is drawn.
+
+### Annotations
+
+- **Every common kind**: highlight, underline, strikeout, wavy underline, ink, sticky notes, free text, rectangles,
+  ellipses, lines and arrows (`AnnotationMode = Edit` and `AnnotationTool`). The markup tools follow the words under the
+  finger, and `AnnotateSelection` marks the selected text.
+- **Editing**: select, move, resize, erase, change the text and the style (color, fill, thickness, opacity), undo and
+  redo. With a tool, two fingers still scroll and zoom.
+- **Saved in the file** (`SaveAnnotationsAsync`): standard annotations with their appearance, on rotated and cropped pages
+  too. Only what changed is written; the protection of the document is kept, and a digitally signed document is refused
+  unless you allow it.
+- **Your own UI**: no toolbar and no dialogs inside. The style is bindable, and `AnnotationTextProvider` asks your app for
+  the texts.
+- **From code**: `Annotations` is an observable collection of immutable records, and `PdfAnnotationFile` reads, adds and
+  removes the annotations of a file without showing it.
 
 ### Handwritten signatures: `PdfSigner`
 
@@ -244,9 +262,10 @@ The guide covers the installation and every feature, with examples:
 - [Password-protected documents](docs/GUIDE.md#4-password-protected-documents)
 - [Search, selection, outline and links](docs/GUIDE.md#11-search)
 - [Thumbnails](docs/GUIDE.md#15-thumbnails)
-- [Signatures](docs/GUIDE.md#16-signatures)
-- [Signature pad](docs/GUIDE.md#24-signature-pad)
-- [Options](docs/GUIDE.md#26-options)
+- [Annotations](docs/GUIDE.md#16-annotations)
+- [Signatures](docs/GUIDE.md#17-signatures)
+- [Signature pad](docs/GUIDE.md#25-signature-pad)
+- [Options](docs/GUIDE.md#27-options)
 
 ## Platform support
 
@@ -267,7 +286,7 @@ Page layouts: on iOS and Mac Catalyst, PDFKit lays out two pages side by side on
 > [!WARNING]
 > **Windows is in preview.** The support has been added and builds with the rest of the library, but it has not been
 > tested on devices yet. It covers the viewer (scrolling and zoom with touch, wheel and touchpad, passwords, search,
-> links, outline, thumbnails, night mode, positions, taps, end of document), the signatures and the placer. Text
+> links, outline, thumbnails, night mode, positions, taps, end of document), the annotations, the signatures and the placer. Text
 > selection is not available yet. `PrintAsync` opens the document in the system PDF app, from which the user prints.
 > Feedback and bug reports are very welcome.
 
@@ -283,6 +302,8 @@ Page layouts: on iOS and Mac Catalyst, PDFKit lays out two pages side by side on
 - search ("2 of 7"), a thumbnail strip, the outline, links that ask before opening, and copying the selected text;
 - a menu with night mode, fit the whole page, page layout (horizontal, two pages, as a book, and the four page modes),
   zoom, share and print;
+- every kind of annotation, already in a page and to try by hand: tools, colors, fill, thickness, opacity, undo, the list,
+  saving in the document and sharing a copy (also from the menu of the other documents: "Annotate…");
 - a contract with a signature field on every page, signed in all of them at once, optionally with the seal;
 - signing with the pad: on a new page, at the bottom of the current page (a custom placement), in the signature
   field(s), with or without texts, seal and protection; or placed by hand on the page ("Place a signature on the
@@ -350,7 +371,7 @@ Legend: ✅ done · 🧪 in testing · 🔜 next · 🔭 later
 - Text selection
 - Native printing
 
-### 🔜 Annotations
+### ✅ Annotations
 
 - Highlight
 - Underline

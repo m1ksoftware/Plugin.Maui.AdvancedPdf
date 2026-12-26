@@ -31,7 +31,7 @@ namespace Plugin.Maui.AdvancedPdf;
 /// The view shows no texts of its own: the app shows its states (<see cref="State"/>, <see cref="Error"/>) and asks the
 /// passwords with its own interface. Register the library with <c>UseAdvancedPdf</c> in <c>MauiProgram</c>.
 /// </remarks>
-public class PdfView : View
+public partial class PdfView : View
 {
 	/// <summary>
 	/// The bindable property of <see cref="Source"/>.
@@ -880,6 +880,7 @@ public class PdfView : View
 		SetValue(HasReachedEndPropertyKey, false);
 		this.SetSearchState(0, 0);
 		this.SetSelectedText(string.Empty);
+		this.ResetAnnotations(pageCount);
 		SetValue(StatePropertyKey, state);
 		this.documentEvents.HandleEvent(this, EventArgs.Empty, nameof(DocumentChanged));
 	}

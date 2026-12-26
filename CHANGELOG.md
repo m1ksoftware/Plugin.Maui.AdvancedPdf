@@ -5,6 +5,34 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+## [1.0.0-preview.2] - 2026-12-26
+
+Annotations, and fixes for the thumbnails, the text selection and the signatures.
+
+### Added
+
+- Annotations: `PdfView.AnnotationMode` (`None`, default, `View`, `Edit`) and `AnnotationTool` (highlight, underline,
+  strikeout, wavy underline, ink, note, free text, rectangle, ellipse, line, arrow, eraser), with `AnnotationColor`,
+  `AnnotationFillColor`, `AnnotationThickness`, `AnnotationOpacity`, `AnnotationFontSize`, `AnnotationAuthor`,
+  `AnnotationTextProvider`, `SelectedAnnotation`, `AnnotationTapped`, `AnnotateSelection` and `EditAnnotationTextAsync`.
+  `PdfView.Annotations` (`PdfAnnotationCollection`) holds the annotations of the document as immutable records
+  (`PdfAnnotation`), with undo and redo. `SaveAnnotationsAsync` writes them in the file or in a stream as standard PDF
+  annotations with their appearance: only the ones that changed, keeping the protection of the document; a digitally
+  signed document is refused unless allowed. `PdfAnnotationFile` reads, adds and removes them without a viewer.
+- Showcase: the "Annotations" sample with every kind and every tool, and "Annotate…" in the menu of the viewer;
+  `PDF_DEMO=annotations`. The two protected samples have a known owner password (`owner`), to sign them and to save their
+  annotations, and the samples keep what is saved in them.
+
+### Fixed
+
+- Text selection and search on Android and Windows: two lines that start one under the other were highlighted as one
+  rectangle (also two columns of vertical text side by side).
+- Thumbnails: after one could not be drawn, the next change of the document could close the app.
+- Signatures: a document written over itself keeps its Unix permissions, on iOS also its data protection and its exclusion
+  from the backups, and a symbolic link stays a link.
+- Signatures: a digital signature without a place on the pages, missing from the form, or of who certified the document,
+  was not seen, and signing made it invalid without asking.
+
 ## [1.0.0-preview.1] - 2026-12-22
 
 The first public preview of version 1.0.

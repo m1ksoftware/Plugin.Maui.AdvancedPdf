@@ -76,4 +76,21 @@ public sealed class PdfTextSelectionTests
 		Assert.Equal("di collaudo", PdfTextSelection.TextOf(Page, new PdfSelectionRange(7, 19)));
 		Assert.Equal(string.Empty, PdfTextSelection.TextOf(Page, new PdfSelectionRange(30, 40)));
 	}
+
+	/// <summary>
+	/// The areas of the words between two points: one for each line, also with lines that start one under the other, and
+	/// one for each column of a vertical text; none away from the text.
+	/// </summary>
+	[Fact]
+	public void AreasBetween_OneForEachLine()
+	{
+		PdfPageText lines = PageOf(i => new PdfRect(i % 4 * 10, 10 + (i / 4 * 12), 10, 10));
+		PdfPageText columns = PageOf(i => new PdfRect(10 + (i / 4 * 12), i % 4 * 10, 10, 10));
+
+		Assert.Equal([new Rect(0, 10, 40, 10), new Rect(0, 22, 40, 10)], PdfTextSelection.AreasBetween(lines, new Point(12, 15), new Point(12, 27)));
+		Assert.Equal([new Rect(10, 0, 10, 40), new Rect(22, 0, 10, 40)], PdfTextSelection.AreasBetween(columns, new Point(15, 12), new Point(27, 12)));
+		Assert.Empty(PdfTextSelection.AreasBetween(lines, new Point(200, 200), new Point(12, 27)));
+
+		static PdfPageText PageOf(Func<int, PdfRect> place) => new(0, "treeleaf", [.. Enumerable.Range(0, 8).Select(place)]);
+	}
 }

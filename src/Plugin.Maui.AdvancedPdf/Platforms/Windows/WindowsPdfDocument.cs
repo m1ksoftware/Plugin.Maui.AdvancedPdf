@@ -65,6 +65,11 @@ internal sealed class WindowsPdfDocument : IDisposable
 	private bool closed;
 
 	/// <summary>
+	/// The document in memory, for one that is not a file.
+	/// </summary>
+	private IRandomAccessStream? memory;
+
+	/// <summary>
 	/// Initializes a new instance of the <see cref="WindowsPdfDocument"/> class.
 	/// </summary>
 	/// <param name="document">The document of the engine.</param>
@@ -141,6 +146,30 @@ internal sealed class WindowsPdfDocument : IDisposable
 	}
 
 	/// <summary>
+	/// Opens a document held in memory.
+	/// </summary>
+	/// <param name="bytes">The document.</param>
+	/// <param name="path">The file it comes from.</param>
+	/// <param name="password">The password, or <see langword="null"/>.</param>
+	/// <returns>The document, or <see langword="null"/> when the engine does not open it.</returns>
+	public static async Task<WindowsPdfDocument?> OpenAsync(byte[] bytes, string path, string? password)
+	{
+		try
+		{
+			// The engine reads the stream as long as it is open
+			IRandomAccessStream stream = new MemoryStream(bytes, false).AsRandomAccessStream();
+			WinPdfDocument opened = password == null
+				? await WinPdfDocument.LoadFromStreamAsync(stream)
+				: await WinPdfDocument.LoadFromStreamAsync(stream, password);
+			return new WindowsPdfDocument(opened, path, password) { memory = stream };
+		}
+		catch (Exception exception) when (exception is not OutOfMemoryException)
+		{
+			return null;
+		}
+	}
+
+	/// <summary>
 	/// Draws a whole page at a width in pixels.
 	/// </summary>
 	/// <param name="index">The page, from 0.</param>
@@ -209,6 +238,8 @@ internal sealed class WindowsPdfDocument : IDisposable
 		try
 		{
 			this.closed = true;
+			this.memory?.Dispose();
+			this.memory = null;
 		}
 		finally
 		{

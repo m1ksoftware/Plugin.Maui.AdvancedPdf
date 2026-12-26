@@ -21,11 +21,13 @@ using CoreGraphics;
 using Foundation;
 using Microsoft.Maui.Platform;
 using PdfKit;
+using Plugin.Maui.AdvancedPdf.Annotations;
 using Plugin.Maui.AdvancedPdf.Layout;
 using Plugin.Maui.AdvancedPdf.Platforms.iOS;
 using Plugin.Maui.AdvancedPdf.Security;
 using Plugin.Maui.AdvancedPdf.Text;
 using UIKit;
+using Annotation = Plugin.Maui.AdvancedPdf.Annotations.PdfAnnotation;
 
 namespace Plugin.Maui.AdvancedPdf.Handlers;
 
@@ -54,6 +56,11 @@ public partial class PdfViewHandler
 	/// Draws one thumbnail at a time: the others wait without holding a thread.
 	/// </summary>
 	private SemaphoreSlim? thumbnailGate;
+
+	/// <summary>
+	/// Counts the changes of the annotations: a thumbnail drawn before the last one is not kept.
+	/// </summary>
+	private int annotationsVersion;
 
 	/// <summary>
 	/// Gives where the view is in the document.
@@ -139,8 +146,11 @@ public partial class PdfViewHandler
 				return cached;
 			}
 
-			UIImage? image = await this.UseDocumentAsync(shownDocument => DrawThumbnail(shownDocument, page, width, height, scale), cancellationToken);
-			if (image != null && ReferenceEquals(document, this.shown))
+			int version = this.annotationsVersion;
+			Native?.PrepareAnnotations(page);
+			IReadOnlyList<Annotation> over = Native?.DrawnOver(page) ?? [];
+			UIImage? image = await this.UseDocumentAsync(shownDocument => DrawThumbnail(shownDocument, page, width, height, scale, over), cancellationToken);
+			if (image != null && ReferenceEquals(document, this.shown) && version == this.annotationsVersion)
 			{
 				cache.Add((page, width, height), image);
 			}
@@ -186,6 +196,40 @@ public partial class PdfViewHandler
 		platformView.ZoomChanged -= this.OnZoomChanged;
 		platformView.ReachedEnd -= this.OnReachedEnd;
 		platformView.PageTapped -= this.OnPageTapped;
+		platformView.SetEditor(null, null, closing: true);
+		if (VirtualView is { } view)
+		{
+			view.Editor.TextReader = null;
+		}
+	}
+
+	/// <summary>
+	/// Gives the areas of the text selected with PDFKit.
+	/// </summary>
+	/// <returns>Its pages, from 1, with one area for each line; none without selection.</returns>
+	internal IReadOnlyList<(int Page, IReadOnlyList<Microsoft.Maui.Graphics.Rect> Areas)> GetSelectionAreas() => Native?.GetSelectionAreas() ?? [];
+
+	/// <summary>
+	/// Shows the annotations in the native view, with the tool of the view.
+	/// </summary>
+	/// <param name="view">The view.</param>
+	partial void ApplyAnnotations(PdfView view)
+	{
+		// PDFKit gives the text at once: nothing to read before
+		view.Editor.TextReader = page => Task.FromResult<Func<Microsoft.Maui.Graphics.Point, Microsoft.Maui.Graphics.Point, IReadOnlyList<Microsoft.Maui.Graphics.Rect>>?>(Native?.ReadTextAreas(page));
+		bool shows = view.AnnotationMode != PdfAnnotationMode.None;
+		Native?.SetEditor(shows ? view.Editor : null, shows ? view.Annotations : null);
+	}
+
+	/// <summary>
+	/// Draws again the annotations of a page, also in its thumbnails.
+	/// </summary>
+	/// <param name="page">The page, from 1; 0 for every page.</param>
+	partial void InvalidateAnnotations(int page)
+	{
+		this.annotationsVersion++;
+		this.thumbnails?.RemoveWhere(key => page == 0 || key.Page == page);
+		Native?.RefreshAnnotations(page);
 	}
 
 	/// <summary>
@@ -255,19 +299,49 @@ public partial class PdfViewHandler
 	/// <param name="width">The width, in pixels.</param>
 	/// <param name="height">The height, in pixels.</param>
 	/// <param name="scale">The pixels for one point of the screen.</param>
+	/// <param name="over">The annotations PDFKit does not draw.</param>
 	/// <returns>The image, or <see langword="null"/> for a page not in the document.</returns>
-	private static UIImage? DrawThumbnail(PdfDocument document, int page, int width, int height, double scale)
+	private static UIImage? DrawThumbnail(PdfDocument document, int page, int width, int height, double scale, IReadOnlyList<Annotation> over)
 	{
-		UIImage? image = document.GetPage(page - 1)?.GetThumbnail(new CGSize(width, height), PdfDisplayBox.Crop);
+		PdfPage? pdfPage = document.GetPage(page - 1);
+		UIImage? image = pdfPage?.GetThumbnail(new CGSize(width, height), PdfDisplayBox.Crop);
 		CGImage? pixels = image?.CGImage;
 		if (image == null || pixels == null)
 		{
 			return image;
 		}
 
+		using CGImage? annotated = over.Count > 0 ? DrawOver(pixels, pdfPage!, over) : null;
+		pixels = annotated ?? pixels;
 		UIImage scaled = UIImage.FromImage(pixels, (nfloat)scale, UIImageOrientation.Up);
 		image.Dispose();
 		return scaled;
+	}
+
+	/// <summary>
+	/// Draws annotations over the image of a page, with Core Graphics: UIKit wants the main thread.
+	/// </summary>
+	/// <param name="image">The image.</param>
+	/// <param name="page">The page.</param>
+	/// <param name="annotations">The annotations.</param>
+	/// <returns>The image with the annotations, or <see langword="null"/> when it cannot be made.</returns>
+	private static CGImage? DrawOver(CGImage image, PdfPage page, IReadOnlyList<Annotation> annotations)
+	{
+		CGRect crop = page.GetBoundsForBox(PdfDisplayBox.Crop);
+		nfloat scale = image.Width / (page.Rotation % 180 != 0 ? crop.Height : crop.Width);
+		using CGColorSpace colors = CGColorSpace.CreateDeviceRGB();
+		using var context = new CGBitmapContext(null, image.Width, image.Height, 8, 0, colors, CGImageAlphaInfo.PremultipliedLast);
+		context.DrawImage(new CGRect(0, 0, image.Width, image.Height), image);
+
+		// The page as seen goes down, the image up
+		context.TranslateCTM(0, image.Height);
+		context.ScaleCTM(scale, -scale);
+		foreach (Annotation annotation in annotations)
+		{
+			PdfArtAnnotation.Draw(context, annotation, true);
+		}
+
+		return context.ToImage();
 	}
 
 	/// <summary>
@@ -303,13 +377,13 @@ public partial class PdfViewHandler
 			(view.CurrentSearchHighlightColor ?? Colors.Orange).ToPlatform());
 
 	/// <summary>
-	/// The color of the selection: PDFKit draws its own on iOS.
+	/// The color of the selection: of the frame of the annotation selected (PDFKit draws the selection of the text with its
+	/// own).
 	/// </summary>
 	/// <param name="handler">The handler.</param>
 	/// <param name="view">The view.</param>
 	private static void MapSelectionColor(PdfViewHandler handler, PdfView view)
-	{
-	}
+		=> handler.Native?.SetSelectionColor((view.SelectionColor ?? Colors.CornflowerBlue).ToPlatform());
 
 	/// <summary>
 	/// Releases a document that is not shown.

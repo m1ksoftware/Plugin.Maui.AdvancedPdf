@@ -85,15 +85,15 @@ public static class PdfSigner
 		ArgumentException.ThrowIfNullOrEmpty(inputPath);
 		ArgumentException.ThrowIfNullOrEmpty(outputPath);
 
-		string folder = Path.GetDirectoryName(Path.GetFullPath(outputPath)) ?? Path.GetTempPath();
-		string temporary = Path.Combine(folder, $".{Path.GetFileName(outputPath)}.{Guid.NewGuid():N}.tmp");
+		string written = PdfFileReplace.RealPath(outputPath);
+		string temporary = PdfFileReplace.TemporaryOf(written);
 		try
 		{
 			PdfSignResult result;
 			try
 			{
 				await using var input = new FileStream(inputPath, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, true);
-				await using var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true);
+				await using FileStream output = PdfFileReplace.Create(temporary, written);
 
 				// The temporary file is deleted on a failure: FreePDF writes into it directly
 				result = await SignAsync(request, input, output, true, cancellation).ConfigureAwait(false);
@@ -105,7 +105,7 @@ public static class PdfSigner
 
 			if (result.Succeeded)
 			{
-				File.Move(temporary, outputPath, true);
+				PdfFileReplace.Replace(temporary, written);
 			}
 
 			return result;
@@ -164,8 +164,8 @@ public static class PdfSigner
 	{
 		ArgumentException.ThrowIfNullOrEmpty(inputPath);
 		ArgumentException.ThrowIfNullOrEmpty(outputPath);
-		string folder = Path.GetDirectoryName(Path.GetFullPath(outputPath)) ?? Path.GetTempPath();
-		string temporary = Path.Combine(folder, $".{Path.GetFileName(outputPath)}.{Guid.NewGuid():N}.tmp");
+		string written = PdfFileReplace.RealPath(outputPath);
+		string temporary = PdfFileReplace.TemporaryOf(written);
 		try
 		{
 			PdfSignResult result = await Task.Run(
@@ -182,7 +182,7 @@ public static class PdfSigner
 					using (document)
 					{
 						var signing = new PdfSignatureDocument(document);
-						if (!allowInvalidatingDigitalSignatures && signing.Fields.Any(f => f.IsSignature && f.IsSigned))
+						if (!allowInvalidatingDigitalSignatures && signing.HasDigitalSignature())
 						{
 							return new PdfSignResult(PdfSignError.DigitallySigned);
 						}
@@ -199,14 +199,15 @@ public static class PdfSigner
 						}
 
 						cancellation.ThrowIfCancellationRequested();
-						document.Save(temporary);
+						using FileStream output = PdfFileReplace.Create(temporary, written);
+						document.Save(output, false);
 						return new PdfSignResult([.. removed.Select(s => new PdfSignatureTarget(s.Page, s.Area) { FieldName = s.FieldName })], fingerprint);
 					}
 				},
 				cancellation).ConfigureAwait(false);
 			if (result.Succeeded)
 			{
-				File.Move(temporary, outputPath, true);
+				PdfFileReplace.Replace(temporary, written);
 			}
 
 			return result;
@@ -247,7 +248,7 @@ public static class PdfSigner
 			try
 			{
 				var signing = new PdfSignatureDocument(document);
-				if (!request.AllowInvalidatingDigitalSignatures && signing.Fields.Any(f => f.IsSignature && f.IsSigned))
+				if (!request.AllowInvalidatingDigitalSignatures && signing.HasDigitalSignature())
 				{
 					return new(PdfSignError.DigitallySigned);
 				}
@@ -436,7 +437,7 @@ public static class PdfSigner
 	/// <param name="password">The password, or <see langword="null"/>.</param>
 	/// <param name="security">The protection of the output (unchanged keeps the encryption).</param>
 	/// <returns>The document, or why it is not open.</returns>
-	private static (PdfDocument? Document, PdfSignError Error, Exception? Exception) Open(Stream source, string? password, PdfOutputSecurity security)
+	internal static (PdfDocument? Document, PdfSignError Error, Exception? Exception) Open(Stream source, string? password, PdfOutputSecurity security)
 	{
 		var readerOptions = new PdfReaderOptions
 		{
@@ -533,7 +534,7 @@ public static class PdfSigner
 	/// Deletes a file, when there.
 	/// </summary>
 	/// <param name="path">The file.</param>
-	private static void TryDelete(string path)
+	internal static void TryDelete(string path)
 	{
 		try
 		{

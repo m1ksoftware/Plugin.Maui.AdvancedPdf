@@ -121,6 +121,7 @@ internal static class PdfTextSearch
 		ArgumentNullException.ThrowIfNull(page);
 		var lines = new List<PdfRect>();
 		PdfRect? current = null;
+		bool? vertical = null;
 		for (int index = start; index < start + length && index < page.Text.Length; index++)
 		{
 			PdfRect bounds = page.BoundsOf(index);
@@ -129,7 +130,7 @@ internal static class PdfTextSearch
 				continue;
 			}
 
-			if (current is { } line && SameLine(line, bounds))
+			if (current is { } line && SameLine(line, bounds, ref vertical))
 			{
 				current = Union(line, bounds);
 			}
@@ -141,6 +142,7 @@ internal static class PdfTextSearch
 				}
 
 				current = bounds;
+				vertical = null;
 			}
 		}
 
@@ -182,18 +184,27 @@ internal static class PdfTextSearch
 	/// </summary>
 	/// <param name="line">The line so far.</param>
 	/// <param name="next">The next character.</param>
+	/// <param name="vertical">Whether the line is vertical, known from its second character: the line under another one, or
+	/// the column next to another one, is not the same line.</param>
 	/// <returns><see langword="true"/> when on the same line.</returns>
-	private static bool SameLine(PdfRect line, PdfRect next)
+	private static bool SameLine(PdfRect line, PdfRect next, ref bool? vertical)
 	{
-		double vertical = Math.Min(line.Bottom, next.Bottom) - Math.Max(line.Y, next.Y);
-		if (vertical >= Math.Min(line.Height, next.Height) / 2)
+		double overlap = Math.Min(line.Bottom, next.Bottom) - Math.Max(line.Y, next.Y);
+		if (vertical != true && overlap >= Math.Min(line.Height, next.Height) / 2)
 		{
+			vertical = false;
 			return true;
 		}
 
 		double horizontal = Math.Min(line.Right, next.Right) - Math.Max(line.X, next.X);
 		double gap = Math.Max(next.Y - line.Bottom, line.Y - next.Bottom);
-		return horizontal >= Math.Min(line.Width, next.Width) / 2 && gap <= Math.Min(line.Height, next.Height) / 2;
+		if (vertical != false && horizontal >= Math.Min(line.Width, next.Width) / 2 && gap <= Math.Min(line.Height, next.Height) / 2)
+		{
+			vertical = true;
+			return true;
+		}
+
+		return false;
 	}
 
 	/// <summary>

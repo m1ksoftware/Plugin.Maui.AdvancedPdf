@@ -146,6 +146,22 @@ internal sealed class PdfLruCache<TKey, TValue>(long capacity, Func<TValue, long
 	}
 
 	/// <summary>
+	/// Removes the values that changed (the thumbnails of a page with new annotations).
+	/// </summary>
+	/// <param name="which">Which keys are removed.</param>
+	public void RemoveWhere(Func<TKey, bool> which)
+	{
+		ArgumentNullException.ThrowIfNull(which);
+		lock (this.gate)
+		{
+			foreach (TKey key in this.entries.Keys.Where(which).ToList())
+			{
+				this.RemoveEntry(key);
+			}
+		}
+	}
+
+	/// <summary>
 	/// Removes a value, under the lock.
 	/// </summary>
 	/// <param name="key">The key.</param>

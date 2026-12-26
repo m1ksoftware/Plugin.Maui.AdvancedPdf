@@ -125,6 +125,12 @@ public partial class PdfThumbnailHandler
 		}
 		finally
 		{
+			// Also after a failure: the next drawing cancels only one still in progress
+			if (ReferenceEquals(this.rendering, cancellation))
+			{
+				this.rendering = null;
+			}
+
 			cancellation.Dispose();
 		}
 	}

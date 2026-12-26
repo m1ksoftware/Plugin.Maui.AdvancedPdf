@@ -64,6 +64,16 @@ public partial class ViewerPage : ContentPage
 	private TaskCompletionSource<string?>? password;
 
 	/// <summary>
+	/// The last password given, for the document opened again; <see langword="null"/> without one.
+	/// </summary>
+	private string? given;
+
+	/// <summary>
+	/// When the file was written, as it is shown; <see langword="null"/> before another page is over this one.
+	/// </summary>
+	private DateTime? shownAt;
+
+	/// <summary>
 	/// The pause of the search in progress.
 	/// </summary>
 	private CancellationTokenSource? searchPause;
@@ -120,11 +130,29 @@ public partial class ViewerPage : ContentPage
 	}
 
 	/// <summary>
+	/// The page comes back: a document annotated meanwhile is shown as it is now, where it was.
+	/// </summary>
+	protected override void OnAppearing()
+	{
+		base.OnAppearing();
+		if (this.path != null && this.shownAt is { } before && File.GetLastWriteTimeUtc(this.path) != before)
+		{
+			PdfViewPosition? position = Viewer.GetPosition();
+			Viewer.Reload();
+			if (position != null)
+			{
+				Viewer.GoTo(position);
+			}
+		}
+	}
+
+	/// <summary>
 	/// The page goes: the position is kept for the next opening.
 	/// </summary>
 	protected override void OnDisappearing()
 	{
 		base.OnDisappearing();
+		this.shownAt = this.path == null ? null : File.GetLastWriteTimeUtc(this.path);
 		if (Viewer.GetPosition() is { } position)
 		{
 			Preferences.Default.Set(this.positionKey, position.ToString());
@@ -373,13 +401,20 @@ public partial class ViewerPage : ContentPage
 	/// <returns>The password, or <see langword="null"/> when cancelled.</returns>
 	private Task<string?> AskPasswordAsync(PdfPasswordRequest request)
 	{
+		if (!request.IsRetry && this.given != null)
+		{
+			return Task.FromResult<string?>(this.given);
+		}
+
 		this.password?.TrySetResult(null);
 		this.password = new TaskCompletionSource<string?>();
+
+		// Shown first: a text given to a hidden label is measured on one line
+		PasswordPanel.IsVisible = true;
 		PasswordMessage.Text = request.IsRetry
 			? "Wrong password. Try again."
 			: $"“{request.DocumentName}” is protected by a password.";
 		PasswordEntry.Text = string.Empty;
-		PasswordPanel.IsVisible = true;
 		PasswordEntry.Focus();
 		return this.password.Task;
 	}
@@ -394,6 +429,7 @@ public partial class ViewerPage : ContentPage
 		_ = PasswordEntry.HideSoftInputAsync(CancellationToken.None);
 		PasswordEntry.Unfocus();
 		PasswordPanel.IsVisible = false;
+		this.given = value;
 		this.password?.TrySetResult(value);
 		this.password = null;
 	}
@@ -697,9 +733,10 @@ public partial class ViewerPage : ContentPage
 		const string Arrange = "Page layout…";
 		const string Place = "Place a signature on the page…";
 		const string Signatures = "Signatures in this document…";
+		const string Annotate = "Annotate…";
 		const string Share = "Share…";
 		const string Print = "Print…";
-		string[] actions = this.path != null ? [night, fit, Arrange, zoom, Place, Signatures, Share, Print] : [night, fit, Arrange, zoom, Share, Print];
+		string[] actions = this.path != null ? [night, fit, Arrange, zoom, Annotate, Place, Signatures, Share, Print] : [night, fit, Arrange, zoom, Share, Print];
 		string? chosen = await DisplayActionSheetAsync(Title, "Cancel", null, actions);
 		if (chosen == night)
 		{
@@ -716,6 +753,10 @@ public partial class ViewerPage : ContentPage
 		else if (chosen == zoom)
 		{
 			Viewer.ZoomTo(Viewer.Zoom > 1.01 ? 1 : 2, animated: true);
+		}
+		else if (chosen == Annotate && this.path != null)
+		{
+			await Navigation.PushAsync(new AnnotationsPage(this.path, Title));
 		}
 		else if (chosen == Place && this.path != null)
 		{

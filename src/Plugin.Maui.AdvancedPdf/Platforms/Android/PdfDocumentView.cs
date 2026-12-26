@@ -25,6 +25,7 @@ using Android.Views;
 using Android.Views.Accessibility;
 using Android.Views.Animations;
 using Android.Widget;
+using Plugin.Maui.AdvancedPdf.Annotations;
 using Plugin.Maui.AdvancedPdf.Layout;
 using Plugin.Maui.AdvancedPdf.Text;
 using AView = Android.Views.View;
@@ -343,6 +344,46 @@ public sealed class PdfDocumentView : AView
 	/// The position to show once the layout is known, or <see langword="null"/>.
 	/// </summary>
 	private PdfViewPosition? pendingPosition;
+
+	/// <summary>
+	/// How far a finger touches an annotation, in units of the view.
+	/// </summary>
+	private const double FingerReach = 22;
+
+	/// <summary>
+	/// The radius of the handle of the annotation selected.
+	/// </summary>
+	private const float AnnotationHandleRadius = 7;
+
+	/// <summary>
+	/// Draws the annotations.
+	/// </summary>
+	private readonly PdfAnnotationPainter annotationPainter = new();
+
+	/// <summary>
+	/// The paint of the frame and of the handles of the annotation selected.
+	/// </summary>
+	private readonly Paint framePaint = new() { AntiAlias = true };
+
+	/// <summary>
+	/// What gives the annotations and takes the gestures on them; <see langword="null"/> when they are not shown.
+	/// </summary>
+	private PdfAnnotationEditor? editor;
+
+	/// <summary>
+	/// The page of the gesture on the annotations, from 0; -1 for none.
+	/// </summary>
+	private int annotatedPage = -1;
+
+	/// <summary>
+	/// Whether the finger on the view was annotating when the app stopped it.
+	/// </summary>
+	private bool droppedTouch;
+
+	/// <summary>
+	/// The first touch of the gesture on the annotations: given to the scrolling when a second finger comes.
+	/// </summary>
+	private MotionEvent? annotationDown;
 
 	/// <summary>
 	/// Initializes a new instance of the <see cref="PdfDocumentView"/> class.
@@ -856,6 +897,11 @@ public sealed class PdfDocumentView : AView
 			return base.OnTouchEvent(e);
 		}
 
+		if (this.OnAnnotationTouch(e))
+		{
+			return true;
+		}
+
 		if (e.ActionMasked == MotionEventActions.Down)
 		{
 			Parent?.RequestDisallowInterceptTouchEvent(true);
@@ -889,16 +935,24 @@ public sealed class PdfDocumentView : AView
 		this.gestureDetector.OnTouchEvent(e);
 		if (e.ActionMasked is MotionEventActions.Up or MotionEventActions.Cancel && !this.scrolling)
 		{
-			// Turned one by one: a slow swipe settles on the spread nearest the middle (a fast one turned the page)
-			if (this.Snapping && !this.pinching && this.zoomAnimation == null)
-			{
-				this.SettleOn(this.CurrentSpread());
-			}
-
-			this.ScheduleRendering();
+			this.OnTouchesEnded();
 		}
 
 		return true;
+	}
+
+	/// <summary>
+	/// The last finger left, and the view does not move: the pages settle and are drawn sharp.
+	/// </summary>
+	private void OnTouchesEnded()
+	{
+		// Turned one by one: a slow swipe settles on the spread nearest the middle (a fast one turned the page)
+		if (this.Snapping && !this.pinching && this.zoomAnimation == null)
+		{
+			this.SettleOn(this.CurrentSpread());
+		}
+
+		this.ScheduleRendering();
 	}
 
 	/// <summary>
@@ -954,6 +1008,7 @@ public sealed class PdfDocumentView : AView
 	internal void SetDocument(AndroidPdfDocument? pdf)
 	{
 		this.StopMoving();
+		this.DropAnnotationTouch();
 		this.ReleaseDrawing();
 		this.document = pdf;
 		this.SetSearchResults(null);
@@ -1016,6 +1071,48 @@ public sealed class PdfDocumentView : AView
 	}
 
 	/// <summary>
+	/// Shows the annotations of an editor and gives it the gestures, or hides them.
+	/// </summary>
+	/// <param name="next">The editor, or <see langword="null"/>.</param>
+	internal void SetEditor(PdfAnnotationEditor? next)
+	{
+		if (!ReferenceEquals(this.editor, next))
+		{
+			this.DropAnnotationTouch();
+			if (this.editor != null)
+			{
+				this.editor.Changed -= this.Invalidate;
+			}
+
+			this.editor = next;
+			if (next != null)
+			{
+				next.Changed += this.Invalidate;
+			}
+		}
+
+		this.Invalidate();
+	}
+
+	/// <summary>
+	/// Gives how far a finger touches on a page.
+	/// </summary>
+	/// <param name="page">The page, from 0.</param>
+	/// <returns>The distance, in points of the page.</returns>
+	internal double ReachOn(int page)
+	{
+		double scale = (this.layout?.PageScale(page) ?? 0) * this.viewport.Zoom;
+		return scale > 0 ? FingerReach / scale : FingerReach;
+	}
+
+	/// <summary>
+	/// Gives the text selected.
+	/// </summary>
+	/// <returns>Its page, from 0, and one area for each line; <see langword="null"/> without selection.</returns>
+	internal (int Page, List<PdfRect> Lines)? GetSelection()
+		=> this.selectionText == null || this.selection.Length <= 0 ? null : (this.selectionText.Page, PdfTextSearch.LineBounds(this.selectionText, this.selection.Start, this.selection.Length));
+
+	/// <summary>
 	/// A new size (rotation, split screen): the layout is made again, the same page in the middle.
 	/// </summary>
 	/// <param name="w">The new width.</param>
@@ -1073,10 +1170,12 @@ public sealed class PdfDocumentView : AView
 			}
 
 			this.DrawTiles(canvas, page, bounds);
+			this.DrawAnnotations(canvas, page, bounds);
 			this.DrawSearchResults(canvas, page, bounds);
 		}
 
 		this.DrawSelection(canvas);
+		this.DrawSelectedAnnotation(canvas);
 	}
 
 	/// <summary>
@@ -1105,6 +1204,10 @@ public sealed class PdfDocumentView : AView
 			this.currentSearchPaint.Dispose();
 			this.selectionPaint.Dispose();
 			this.handlePaint.Dispose();
+			this.annotationPainter.Dispose();
+			this.framePaint.Dispose();
+			this.annotationDown?.Recycle();
+			this.annotationDown = null;
 		}
 
 		base.Dispose(disposing);
@@ -1175,6 +1278,184 @@ public sealed class PdfDocumentView : AView
 					bounds.Top + (float)(rect.Bottom * scale));
 				canvas.DrawRoundRect(target, 2 * this.density, 2 * this.density, paint);
 			}
+		}
+	}
+
+	/// <summary>
+	/// Gives a touch to the annotations: one finger annotates, or drags the annotation selected; the second one stops it,
+	/// and the two scroll and zoom.
+	/// </summary>
+	/// <param name="e">The touch.</param>
+	/// <returns><see langword="true"/> when the touch is of the annotations.</returns>
+	private bool OnAnnotationTouch(MotionEvent e)
+	{
+		if (this.droppedTouch)
+		{
+			// What is left of a gesture the app stopped: nobody saw its start
+			this.droppedTouch = e.ActionMasked is not (MotionEventActions.Up or MotionEventActions.Cancel or MotionEventActions.Down);
+			if (e.ActionMasked != MotionEventActions.Down)
+			{
+				return true;
+			}
+		}
+
+		if (this.editor is not { } used)
+		{
+			return false;
+		}
+
+		if (e.ActionMasked == MotionEventActions.Down)
+		{
+			this.EndAnnotationGesture();
+			if ((e.ButtonState & MotionEventButtonState.Secondary) != 0 || this.draggedHandle != 0 || this.HandleAt(e.GetX(), e.GetY()) != 0 || this.PointOnPage(e.GetX(), e.GetY()) is not { } point
+				|| !used.Begin(point.Page + 1, new(point.X, point.Y), this.ReachOn(point.Page)))
+			{
+				return false;
+			}
+
+			Parent?.RequestDisallowInterceptTouchEvent(true);
+			this.StopMoving();
+			this.annotatedPage = point.Page;
+			this.annotationDown = MotionEvent.Obtain(e);
+			return true;
+		}
+
+		if (this.annotatedPage < 0)
+		{
+			return false;
+		}
+
+		switch (e.ActionMasked)
+		{
+			case MotionEventActions.Move:
+				// Also the points between two frames: the line follows a fast finger
+				var points = new List<Microsoft.Maui.Graphics.Point>(e.HistorySize + 1);
+				for (int i = 0; i < e.HistorySize; i++)
+				{
+					points.Add(this.PointOfAnnotation(e.GetHistoricalX(i), e.GetHistoricalY(i)));
+				}
+
+				points.Add(this.PointOfAnnotation(e.GetX(), e.GetY()));
+				used.MoveThrough(points);
+				return true;
+			case MotionEventActions.Up:
+				used.Move(this.PointOfAnnotation(e.GetX(), e.GetY()));
+				if (this.annotatedPage >= 0)
+				{
+					this.annotatedPage = -1;
+					this.EndAnnotationGesture();
+					used.End();
+				}
+
+				this.OnTouchesEnded();
+				return true;
+			case MotionEventActions.PointerDown:
+				// The first finger given to the detectors before the second one, as if it had always been theirs
+				MotionEvent? down = this.annotationDown;
+				this.annotationDown = null;
+				this.EndAnnotationGesture();
+				if (down != null)
+				{
+					this.scaleDetector.OnTouchEvent(down);
+					this.gestureDetector.OnTouchEvent(down);
+					down.Recycle();
+				}
+
+				return false;
+			default:
+				this.EndAnnotationGesture();
+				if (e.ActionMasked == MotionEventActions.Cancel)
+				{
+					this.OnTouchesEnded();
+				}
+
+				return true;
+		}
+	}
+
+	/// <summary>
+	/// Gives a point of the finger on the page of the gesture.
+	/// </summary>
+	/// <param name="x">The point, in pixels from the left of the view.</param>
+	/// <param name="y">The point, in pixels from the top of the view.</param>
+	/// <returns>The point on the page.</returns>
+	private Microsoft.Maui.Graphics.Point PointOfAnnotation(float x, float y)
+	{
+		(double pointX, double pointY) = this.PointOn(this.annotatedPage, x, y);
+		return new(pointX, pointY);
+	}
+
+	/// <summary>
+	/// Stops the gesture on the annotations while the finger is still on the view: another document, or another mode.
+	/// </summary>
+	private void DropAnnotationTouch()
+	{
+		this.droppedTouch |= this.annotatedPage >= 0;
+		this.EndAnnotationGesture();
+	}
+
+	/// <summary>
+	/// Forgets the gesture on the annotations; the one still in progress is dropped.
+	/// </summary>
+	private void EndAnnotationGesture()
+	{
+		if (this.annotatedPage >= 0)
+		{
+			this.annotatedPage = -1;
+			this.editor?.Cancel();
+		}
+
+		this.annotationDown?.Recycle();
+		this.annotationDown = null;
+	}
+
+	/// <summary>
+	/// Draws the annotations of a page.
+	/// </summary>
+	/// <param name="canvas">The canvas.</param>
+	/// <param name="page">The page, from 0.</param>
+	/// <param name="bounds">The page in the view, in pixels.</param>
+	private void DrawAnnotations(Canvas canvas, int page, RectF bounds)
+	{
+		double points = this.document?.PageSizes[page].Width ?? 0;
+		if (this.editor == null || points <= 0)
+		{
+			return;
+		}
+
+		int saved = canvas.Save();
+		canvas.ClipRect(bounds);
+		this.annotationPainter.Draw(canvas, this.editor.ShownOn(page + 1), bounds.Left, bounds.Top, (float)(bounds.Width() / points), Width, Height, this.nightMode);
+		canvas.RestoreToCount(saved);
+	}
+
+	/// <summary>
+	/// Draws the frame and the handles of the annotation selected, with the color of the selection.
+	/// </summary>
+	/// <param name="canvas">The canvas.</param>
+	private void DrawSelectedAnnotation(Canvas canvas)
+	{
+		if (this.editor?.Selected is not { } selected || this.document == null || selected.Page > this.document.PageCount)
+		{
+			return;
+		}
+
+		Microsoft.Maui.Graphics.Rect area = PdfAnnotationArt.Of(selected).Bounds;
+		RectF frame = this.PageRectInPixels(selected.Page - 1, new(area.X, area.Y, area.Width, area.Height));
+		float margin = 3 * this.density;
+		frame.Inset(-margin, -margin);
+		this.framePaint.SetStyle(Paint.Style.Stroke);
+		this.framePaint.StrokeWidth = 1.5f * this.density;
+		this.framePaint.Color = this.handlePaint.Color;
+		canvas.DrawRoundRect(frame, margin, margin, this.framePaint);
+		foreach (Microsoft.Maui.Graphics.Point handle in PdfAnnotationEditor.HandlesOf(selected))
+		{
+			RectF point = this.PageRectInPixels(selected.Page - 1, new(handle.X, handle.Y, 0, 0));
+			this.framePaint.SetStyle(Paint.Style.Fill);
+			this.framePaint.Color = Color.White;
+			canvas.DrawCircle(point.Left, point.Top, AnnotationHandleRadius * this.density, this.framePaint);
+			this.framePaint.Color = this.handlePaint.Color;
+			canvas.DrawCircle(point.Left, point.Top, (AnnotationHandleRadius - 2) * this.density, this.framePaint);
 		}
 	}
 

@@ -31,9 +31,9 @@ namespace AdvancedPdf.Showcase.Pages;
 public partial class SignPage : ContentPage
 {
 	/// <summary>
-	/// The password of the owner of the signed documents of the showcase.
+	/// The password of the owner of the signed documents of the showcase, the same as the protected samples.
 	/// </summary>
-	private const string OwnerPassword = "showcase-owner";
+	private const string OwnerPassword = "owner";
 
 	/// <summary>
 	/// The places offered, in the order of the picker.

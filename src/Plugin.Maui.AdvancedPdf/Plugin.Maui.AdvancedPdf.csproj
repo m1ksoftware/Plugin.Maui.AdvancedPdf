@@ -48,13 +48,13 @@
 		<WarningsAsErrors>$(WarningsAsErrors);CS1591;CS1570;CS1572;CS1573;CS1574</WarningsAsErrors>
 	</PropertyGroup>
 
-	<!-- NuGet package. The release workflow takes the version from the tag (v1.0.0-preview.1 -> 1.0.0-preview.1) -->
+	<!-- NuGet package. The release workflow takes the version from the tag (v1.0.0-preview.2 -> 1.0.0-preview.2) -->
 	<PropertyGroup>
 		<PackageId>Plugin.Maui.AdvancedPdf</PackageId>
-		<Version>1.0.0-preview.1</Version>
+		<Version>1.0.0-preview.2</Version>
 		<Title>Advanced PDF for .NET MAUI</Title>
-		<Description>A PDF viewer and toolkit for .NET MAUI built on the PDF engines of the systems (PDFKit on iOS and Mac Catalyst, PdfRenderer on Android, Windows.Data.Pdf on Windows in preview): smooth scrolling and zoom, password protected documents on every supported Android version, search, outline, thumbnails, night mode, any source, and handwritten signatures placed by hand, in every signature field or by a rule of the app, with an optional signature pad.</Description>
-		<PackageTags>maui;dotnet-maui;pdf;pdf-viewer;pdfviewer;pdfkit;pdfrenderer;pdf-password;pdf-search;pdf-signature;signature;signature-pad;thumbnails;android;ios;maccatalyst;windows</PackageTags>
+		<Description>A PDF viewer and toolkit for .NET MAUI built on the PDF engines of the systems (PDFKit on iOS and Mac Catalyst, PdfRenderer on Android, Windows.Data.Pdf on Windows in preview): smooth scrolling and zoom, password protected documents on every supported Android version, search, outline, thumbnails, night mode, any source, annotations saved in the file (highlight, ink, notes, text, shapes), and handwritten signatures placed by hand, in every signature field or by a rule of the app, with an optional signature pad.</Description>
+		<PackageTags>maui;dotnet-maui;pdf;pdf-viewer;pdfviewer;pdfkit;pdfrenderer;pdf-password;pdf-search;pdf-annotation;highlight;pdf-signature;signature;signature-pad;thumbnails;android;ios;maccatalyst;windows</PackageTags>
 		<PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
 		<PackageReadmeFile>README.md</PackageReadmeFile>
 		<PackageIcon>icon.png</PackageIcon>
