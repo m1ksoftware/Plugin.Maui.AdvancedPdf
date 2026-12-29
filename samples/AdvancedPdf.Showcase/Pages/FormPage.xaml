@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  File:        FormPage.xaml
+  Project:     AdvancedPdf.Showcase
+  Created:     2026-12-29
+  Author:      Michele Nucci
+
+  Copyright (c) 2026 Michele Nucci
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance
+  with the License. You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software distributed under the License is distributed
+  on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for
+  the specific language governing permissions and limitations under the License.
+-->
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:pages="clr-namespace:AdvancedPdf.Showcase.Pages"
+             xmlns:editing="clr-namespace:Plugin.Maui.AdvancedPdf.Editing;assembly=Plugin.Maui.AdvancedPdf"
+             xmlns:pdf="clr-namespace:Plugin.Maui.AdvancedPdf;assembly=Plugin.Maui.AdvancedPdf"
+             x:Class="AdvancedPdf.Showcase.Pages.FormPage">
+
+    <!-- A form, filled by touching its fields: each value is written in the file, which is shown again -->
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Fields" IconImageSource="icon_form.png" Clicked="OnFieldsClicked" AutomationId="Fields" />
+        <ToolbarItem Text="More" IconImageSource="icon_more.png" Clicked="OnMoreClicked" AutomationId="MoreButton" />
+    </ContentPage.ToolbarItems>
+
+    <Grid>
+        <pdf:PdfView x:Name="Viewer"
+                     AutomationId="Viewer"
+                     PagePadding="12"
+                     PageSpacing="10"
+                     MaxPageWidth="900"
+                     PageTapped="OnPageTapped"
+                     PageDescriptionFormat="Page {0} of {1}" />
+
+        <Border InputTransparent="True" HorizontalOptions="Center" VerticalOptions="End" Margin="16,0,16,12" Padding="12,6"
+                BackgroundColor="#CC1C1B29" StrokeThickness="0" StrokeShape="RoundRectangle 13">
+            <Label x:Name="HintLabel" TextColor="White" FontSize="13" HorizontalTextAlignment="Center" AutomationId="Hint" />
+        </Border>
+
+        <!-- The list of the fields: a tap changes one, a tap outside closes it -->
+        <Grid x:Name="FieldPanel" IsVisible="False" RowDefinitions="*,Auto">
+            <BoxView Grid.RowSpan="2" Color="#661C1B29">
+                <BoxView.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnFieldScrimTapped" />
+                </BoxView.GestureRecognizers>
+            </BoxView>
+            <Border Grid.Row="1" BackgroundColor="{StaticResource Surface}" StrokeThickness="0" StrokeShape="RoundRectangle 18,18,0,0"
+                    Padding="0,16,0,8" MaximumWidthRequest="640">
+                <CollectionView x:Name="FieldList" AutomationId="FieldList" SelectionMode="None" HeightRequest="420">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate x:DataType="editing:PdfFormFieldInfo">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="20,9">
+                                <Grid.GestureRecognizers>
+                                    <TapGestureRecognizer Tapped="OnFieldTapped" />
+                                </Grid.GestureRecognizers>
+                                <VerticalStackLayout>
+                                    <Label Text="{Binding Description}" FontAttributes="Bold" />
+                                    <Label Text="{Binding Value, TargetNullValue='empty'}" Style="{StaticResource Secondary}" LineBreakMode="TailTruncation" />
+                                </VerticalStackLayout>
+                                <Label Grid.Column="1" Text="{Binding Kind}" Style="{StaticResource Secondary}" VerticalOptions="Center" />
+                            </Grid>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+            </Border>
+        </Grid>
+
+        <pages:AskPanel x:Name="Ask" />
+    </Grid>
+</ContentPage>

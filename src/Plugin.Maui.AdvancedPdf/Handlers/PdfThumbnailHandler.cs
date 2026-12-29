@@ -42,9 +42,14 @@ public partial class PdfThumbnailHandler : ViewHandler<PdfThumbnail, PlatformVie
 {
 	/// <summary>
 	/// The native view, or null when the handler is not connected to one: <see cref="ViewHandler{TVirtualView, TPlatformView}.PlatformView"/>
-	/// throws then (as while the page is removed, or when an asynchronous work ends after it).
+	/// throws then (as while the page is removed, or when an asynchronous work ends after it). Null also when Android has
+	/// already destroyed it: a cell a list no longer uses still hears of the documents of the viewer.
 	/// </summary>
+#if ANDROID
+	internal PlatformView? Native => ((IElementHandler)this).PlatformView is PlatformView { Handle: not 0 } view ? view : null;
+#else
 	internal PlatformView? Native => ((IElementHandler)this).PlatformView as PlatformView;
+#endif
 
 	/// <summary>
 	/// The mapper of the properties of <see cref="PdfThumbnail"/>.

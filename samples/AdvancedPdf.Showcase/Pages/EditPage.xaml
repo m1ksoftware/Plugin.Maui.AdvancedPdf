@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  File:        EditPage.xaml
+  Project:     AdvancedPdf.Showcase
+  Created:     2026-12-29
+  Author:      Michele Nucci
+
+  Copyright (c) 2026 Michele Nucci
+  SPDX-License-Identifier: Apache-2.0
+
+  Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance
+  with the License. You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing, software distributed under the License is distributed
+  on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for
+  the specific language governing permissions and limitations under the License.
+-->
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:models="clr-namespace:AdvancedPdf.Showcase.Models"
+             xmlns:pages="clr-namespace:AdvancedPdf.Showcase.Pages"
+             xmlns:pdf="clr-namespace:Plugin.Maui.AdvancedPdf;assembly=Plugin.Maui.AdvancedPdf"
+             x:Class="AdvancedPdf.Showcase.Pages.EditPage">
+
+    <!-- The pages of a document: the ones chosen in the strip are changed with the commands under it; a long press moves one -->
+
+    <ContentPage.Resources>
+        <Style x:Key="CommandButton" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="Transparent" />
+            <Setter Property="TextColor" Value="{StaticResource Text}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="ContentLayout" Value="Top,4" />
+            <Setter Property="Padding" Value="4,6" />
+            <Setter Property="WidthRequest" Value="76" />
+            <Setter Property="VisualStateManager.VisualStateGroups">
+                <VisualStateGroupList>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal" />
+                        <VisualState x:Name="Disabled">
+                            <VisualState.Setters>
+                                <Setter Property="Opacity" Value="0.35" />
+                            </VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateGroupList>
+            </Setter>
+        </Style>
+    </ContentPage.Resources>
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem x:Name="UndoItem" Text="Undo" IconImageSource="icon_undo.png" Clicked="OnUndoClicked" AutomationId="Undo" />
+        <ToolbarItem Text="More" IconImageSource="icon_more.png" Clicked="OnMoreClicked" AutomationId="MoreButton" />
+    </ContentPage.ToolbarItems>
+
+    <Grid RowDefinitions="*,Auto,Auto,Auto">
+        <pdf:PdfView x:Name="Viewer"
+                     AutomationId="Viewer"
+                     PagePadding="12"
+                     PageSpacing="10"
+                     MaxPageWidth="900"
+                     PageDescriptionFormat="Page {0} of {1}" />
+
+        <Label x:Name="StatusLabel" Grid.Row="1" Style="{StaticResource Secondary}" Padding="16,8" BackgroundColor="{StaticResource Surface}"
+               LineBreakMode="TailTruncation" AutomationId="Status" />
+
+        <CollectionView x:Name="Thumbnails" Grid.Row="2" AutomationId="Thumbnails" HeightRequest="140" SelectionMode="None" CanReorderItems="True"
+                        ReorderCompleted="OnReorderCompleted" BackgroundColor="{StaticResource Surface}">
+            <CollectionView.ItemsLayout>
+                <LinearItemsLayout Orientation="Horizontal" ItemSpacing="4" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="models:PageItem">
+                    <Grid Padding="6,4" RowDefinitions="*,Auto" RowSpacing="4">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnThumbnailTapped" />
+                        </Grid.GestureRecognizers>
+                        <Border StrokeShape="RoundRectangle 4" Stroke="{StaticResource Line}" StrokeThickness="2" BackgroundColor="White"
+                                HeightRequest="106" HorizontalOptions="Center">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                                    <Setter Property="Stroke" Value="{StaticResource PrimaryLight}" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <pdf:PdfThumbnail Viewer="{x:Reference Viewer}" Page="{Binding Number}" />
+                        </Border>
+                        <Label Grid.Row="1" Text="{Binding Text}" Style="{StaticResource Secondary}" HorizontalOptions="Center"
+                               AutomationId="{Binding Number, StringFormat='Page{0}'}" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <ScrollView Grid.Row="3" Orientation="Horizontal" HorizontalScrollBarVisibility="Never" BackgroundColor="{StaticResource Surface}">
+            <HorizontalStackLayout x:Name="Commands" Padding="8,2" Spacing="2">
+                <Button x:Name="Rotate" Text="Rotate" ImageSource="icon_rotate.png" Style="{StaticResource CommandButton}" Clicked="OnRotateClicked"
+                        SemanticProperties.Description="Turn the pages chosen" AutomationId="Rotate" />
+                <Button x:Name="Delete" Text="Delete" ImageSource="icon_delete.png" Style="{StaticResource CommandButton}" Clicked="OnDeleteClicked"
+                        SemanticProperties.Description="Delete the pages chosen" AutomationId="Delete" />
+                <Button x:Name="Before" Text="Before" ImageSource="icon_page_left.png" Style="{StaticResource CommandButton}" Clicked="OnBeforeClicked"
+                        SemanticProperties.Description="Move the page chosen before the one before it" AutomationId="Before" />
+                <Button x:Name="After" Text="After" ImageSource="icon_page_right.png" Style="{StaticResource CommandButton}" Clicked="OnAfterClicked"
+                        SemanticProperties.Description="Move the page chosen after the next one" AutomationId="After" />
+                <Button x:Name="Blank" Text="Blank" ImageSource="icon_page_add.png" Style="{StaticResource CommandButton}" Clicked="OnBlankClicked"
+                        SemanticProperties.Description="Insert an empty page after the one chosen" AutomationId="Blank" />
+                <Button x:Name="Insert" Text="Insert" ImageSource="icon_page_insert.png" Style="{StaticResource CommandButton}" Clicked="OnInsertClicked"
+                        SemanticProperties.Description="Insert another document after the page chosen" AutomationId="Insert" />
+                <Button x:Name="TakeOut" Text="Take out" ImageSource="icon_extract.png" Style="{StaticResource CommandButton}" Clicked="OnTakeOutClicked"
+                        SemanticProperties.Description="Make a document of the pages chosen" AutomationId="TakeOut" />
+                <Button x:Name="Merge" Text="Merge" ImageSource="icon_merge.png" Style="{StaticResource CommandButton}" Clicked="OnMergeClicked"
+                        SemanticProperties.Description="Make a new document of this one and another" AutomationId="Merge" />
+                <Button x:Name="Details" Text="Details" ImageSource="icon_info.png" Style="{StaticResource CommandButton}" Clicked="OnDetailsClicked"
+                        SemanticProperties.Description="The title and the author of the document" AutomationId="Details" />
+                <Button x:Name="Protect" Text="Protect" ImageSource="icon_lock.png" Style="{StaticResource CommandButton}" Clicked="OnProtectClicked"
+                        SemanticProperties.Description="The passwords of the document" AutomationId="Protect" />
+            </HorizontalStackLayout>
+        </ScrollView>
+
+        <pages:AskPanel x:Name="Ask" Grid.RowSpan="4" />
+    </Grid>
+</ContentPage>

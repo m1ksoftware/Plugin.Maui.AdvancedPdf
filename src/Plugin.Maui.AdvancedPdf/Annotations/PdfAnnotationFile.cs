@@ -377,8 +377,10 @@ public static class PdfAnnotationFile
 
 		try
 		{
+			// From here on it is written whole
+			cancellation.ThrowIfCancellationRequested();
 			written.Position = 0;
-			await written.CopyToAsync(output, cancellation).ConfigureAwait(false);
+			await written.CopyToAsync(output, CancellationToken.None).ConfigureAwait(false);
 			return result;
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException or ObjectDisposedException)

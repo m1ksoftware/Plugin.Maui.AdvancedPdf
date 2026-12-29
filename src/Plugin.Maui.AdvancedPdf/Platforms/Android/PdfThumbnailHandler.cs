@@ -52,7 +52,10 @@ public partial class PdfThumbnailHandler
 	partial void OnDisconnecting(PdfThumbnailImageView platformView)
 	{
 		platformView.BoxChanged -= this.Render;
-		platformView.SetImageBitmap(null);
+		if (platformView.Handle != 0)
+		{
+			platformView.SetImageBitmap(null);
+		}
 	}
 
 	/// <summary>

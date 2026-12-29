@@ -18,8 +18,8 @@
   <b>A PDF viewer and toolkit for .NET MAUI that uses the PDF engines already built into the system.</b><br>
   Pages are drawn by PDFKit on iOS and Mac, <code>PdfRenderer</code> on Android and <code>Windows.Data.Pdf</code> on Windows (preview). The library adds what the systems lack: password-protected
   files, search, text selection, links and outline on <b>every Android version from 7.0</b>, documents from files,
-  streams, the app package or the web, night mode, saved positions, printing, <b>annotations</b> saved in the file, and a
-  complete <b>handwritten signature</b> workflow: drag the signature onto the page, or sign every signature field at once. There is no PDFium,
+  streams, the app package or the web, night mode, saved positions, printing, <b>annotations</b> saved in the file,
+  <b>editing</b> of pages and forms, and a complete <b>handwritten signature</b> workflow: drag the signature onto the page, or sign every signature field at once. There is no PDFium,
   Skia or WebView inside, and no license key.
 </p>
 
@@ -55,6 +55,8 @@
 - **Annotations that stay in the document.** Highlight, underline, strike out, draw, write notes and texts, add shapes, with
   undo and an eraser. They are standard PDF annotations: other readers show and change them, and the ones already in the
   file can be moved, changed and removed.
+- **Editing without a server.** Turn, delete, reorder and insert pages, merge documents, fill and flatten forms, change
+  passwords and metadata, in the app and on every platform. Deleted pages leave nothing behind in the file.
 - **Handwritten signatures.** Signing is more than pasting an image. The signature is data (pen strokes drawn as vector
   curves, or a PNG/JPEG) and a **placement rule** decides where it goes: a new page, an empty signature field, an
   annotation, a fixed area, every signature field at once, a box the user drags and resizes on the page, or your own
@@ -167,6 +169,19 @@
 - **From code**: `Annotations` is an observable collection of immutable records, and `PdfAnnotationFile` reads, adds and
   removes the annotations of a file without showing it.
 
+### Editing: `PdfEditor`
+
+- **Pages**: turn, delete, move, put in a new order, insert empty pages or pages of another document. The outline, the links,
+  the form and the page numbers follow, and nothing of a deleted page stays in the file.
+- **Merge and split** (`MergeAsync`): a new document from the pages of others, with their annotations, fields, links and
+  outlines. Fields with the same name are renamed and listed.
+- **Forms**: read the fields with their options and places, fill text fields, check boxes, radio buttons and lists, and
+  flatten the form into the pages. `FieldAt` tells the field the user touched, and your app asks the value its own way.
+- **Passwords and metadata**: protect a document, change or remove its protection, and change its title, author, subject
+  and keywords.
+- All the changes of a `PdfEdit` are written together, or none: a file is never left half written. Protected documents
+  stay protected, and a digitally signed one is refused unless you allow it.
+
 ### Handwritten signatures: `PdfSigner`
 
 - **Input** (`PdfSignatureInk`): pen strokes, written as smooth vector curves scaled with the pen width, or a PNG/JPEG
@@ -263,9 +278,11 @@ The guide covers the installation and every feature, with examples:
 - [Search, selection, outline and links](docs/GUIDE.md#11-search)
 - [Thumbnails](docs/GUIDE.md#15-thumbnails)
 - [Annotations](docs/GUIDE.md#16-annotations)
-- [Signatures](docs/GUIDE.md#17-signatures)
-- [Signature pad](docs/GUIDE.md#25-signature-pad)
-- [Options](docs/GUIDE.md#27-options)
+- [Editing documents: pages, merge, passwords, metadata](docs/GUIDE.md#17-editing-documents)
+- [Forms](docs/GUIDE.md#18-forms)
+- [Signatures](docs/GUIDE.md#19-signatures)
+- [Signature pad](docs/GUIDE.md#27-signature-pad)
+- [Options](docs/GUIDE.md#29-options)
 
 ## Platform support
 
@@ -286,7 +303,7 @@ Page layouts: on iOS and Mac Catalyst, PDFKit lays out two pages side by side on
 > [!WARNING]
 > **Windows is in preview.** The support has been added and builds with the rest of the library, but it has not been
 > tested on devices yet. It covers the viewer (scrolling and zoom with touch, wheel and touchpad, passwords, search,
-> links, outline, thumbnails, night mode, positions, taps, end of document), the annotations, the signatures and the placer. Text
+> links, outline, thumbnails, night mode, positions, taps, end of document), the annotations, the editing, the signatures and the placer. Text
 > selection is not available yet. `PrintAsync` opens the document in the system PDF app, from which the user prints.
 > Feedback and bug reports are very welcome.
 
@@ -304,6 +321,9 @@ Page layouts: on iOS and Mac Catalyst, PDFKit lays out two pages side by side on
   zoom, share and print;
 - every kind of annotation, already in a page and to try by hand: tools, colors, fill, thickness, opacity, undo, the list,
   saving in the document and sharing a copy (also from the menu of the other documents: "Annotate…");
+- the pages of a document turned, deleted, reordered by dragging, inserted, taken out and merged, with its metadata and
+  its protection;
+- a form with every kind of field, filled by touching the page or from a list, and flattened;
 - a contract with a signature field on every page, signed in all of them at once, optionally with the seal;
 - signing with the pad: on a new page, at the bottom of the current page (a custom placement), in the signature
   field(s), with or without texts, seal and protection; or placed by hand on the page ("Place a signature on the
@@ -382,7 +402,7 @@ Legend: ✅ done · 🧪 in testing · 🔜 next · 🔭 later
 - Shapes
 - Annotations saved in the file
 
-### 🔜 Basic editing
+### ✅ Basic editing
 
 - Rotate pages
 - Delete pages

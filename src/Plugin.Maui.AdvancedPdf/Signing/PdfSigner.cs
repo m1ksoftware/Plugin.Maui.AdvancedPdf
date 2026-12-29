@@ -401,8 +401,10 @@ public static class PdfSigner
 			}
 			else if (signed != null && result.Succeeded)
 			{
+				// From here on it is written whole
+				cancellation.ThrowIfCancellationRequested();
 				signed.Position = 0;
-				await signed.CopyToAsync(output, cancellation).ConfigureAwait(false);
+				await signed.CopyToAsync(output, CancellationToken.None).ConfigureAwait(false);
 			}
 		}
 		catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
@@ -486,7 +488,7 @@ public static class PdfSigner
 	/// </summary>
 	/// <param name="document">The document.</param>
 	/// <param name="security">The protection.</param>
-	private static void ApplySecurity(PdfDocument document, PdfOutputSecurity security)
+	internal static void ApplySecurity(PdfDocument document, PdfOutputSecurity security)
 	{
 		switch (security.Mode)
 		{

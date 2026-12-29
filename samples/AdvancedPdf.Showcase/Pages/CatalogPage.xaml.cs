@@ -111,6 +111,12 @@ public partial class CatalogPage : ContentPage
 				string annotated = await SampleFiles.OpenAsync(document.Location!);
 				await Navigation.PushAsync(new AnnotationsPage(annotated, document.Title));
 				break;
+			case SampleKind.Pages:
+				await Navigation.PushAsync(new EditPage(await SampleFiles.OpenAsync(document.Location!, "pages.pdf"), document.Title));
+				break;
+			case SampleKind.Form:
+				await Navigation.PushAsync(new FormPage(await SampleFiles.OpenAsync(document.Location!), document.Title));
+				break;
 			case SampleKind.Terms:
 				await Navigation.PushAsync(new ViewerPage(PdfSource.FromAppPackage(document.Location!), document.Title, terms: true));
 				break;

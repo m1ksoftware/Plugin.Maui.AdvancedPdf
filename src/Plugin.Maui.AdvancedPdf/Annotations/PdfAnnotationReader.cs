@@ -60,7 +60,7 @@ internal static class PdfAnnotationReader
 	/// <summary>
 	/// The characters of a text read at most.
 	/// </summary>
-	private const int MaxText = 50_000;
+	public const int MaxText = 50_000;
 
 	/// <summary>
 	/// The characters read at most, of all the texts: the ones of a text are counted each time it is read.
@@ -531,7 +531,7 @@ internal static class PdfAnnotationReader
 	/// </summary>
 	/// <param name="text">The date.</param>
 	/// <returns>The date, or <see langword="null"/> when it is not valid.</returns>
-	private static DateTimeOffset? DateOf(string text)
+	public static DateTimeOffset? DateOf(string text)
 	{
 		string digits = text.StartsWith("D:", StringComparison.Ordinal) ? text[2..] : text;
 		int length = digits.TakeWhile(char.IsAsciiDigit).Count();
@@ -586,7 +586,7 @@ internal static class PdfAnnotationReader
 	/// </summary>
 	/// <param name="item">The item.</param>
 	/// <returns>The text, or empty.</returns>
-	private static string TextOf(PdfItem? item) => Resolve(item) switch
+	public static string TextOf(PdfItem? item) => Resolve(item) switch
 	{
 		PdfString value => value.Value,
 		PdfStringObject value => value.Value,
@@ -599,7 +599,7 @@ internal static class PdfAnnotationReader
 	/// <param name="item">The item.</param>
 	/// <param name="missing">The value when there is none.</param>
 	/// <returns>The number.</returns>
-	private static double Number(PdfItem? item, double missing) => Resolve(item) switch
+	public static double Number(PdfItem? item, double missing) => Resolve(item) switch
 	{
 		PdfReal real when double.IsFinite(real.Value) => real.Value,
 		PdfInteger integer => integer.Value,

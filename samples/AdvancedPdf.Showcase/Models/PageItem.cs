@@ -22,7 +22,7 @@ using System.Globalization;
 namespace AdvancedPdf.Showcase.Models;
 
 /// <summary>
-/// A page of the strip of the thumbnails: its number, and whether it is the page shown.
+/// A page of the strip of the thumbnails: its number, whether it is the page shown, and whether it is chosen to be edited.
 /// </summary>
 /// <param name="number">The page, from 1.</param>
 public sealed class PageItem(int number) : BindableObject
@@ -31,6 +31,11 @@ public sealed class PageItem(int number) : BindableObject
 	/// The bindable property of <see cref="IsCurrent"/>.
 	/// </summary>
 	public static readonly BindableProperty IsCurrentProperty = BindableProperty.Create(nameof(IsCurrent), typeof(bool), typeof(PageItem), false);
+
+	/// <summary>
+	/// The bindable property of <see cref="IsSelected"/>.
+	/// </summary>
+	public static readonly BindableProperty IsSelectedProperty = BindableProperty.Create(nameof(IsSelected), typeof(bool), typeof(PageItem), false);
 
 	/// <summary>
 	/// Gets the page, from 1.
@@ -49,5 +54,14 @@ public sealed class PageItem(int number) : BindableObject
 	{
 		get => (bool)GetValue(IsCurrentProperty);
 		set => SetValue(IsCurrentProperty, value);
+	}
+
+	/// <summary>
+	/// Gets or sets a value indicating whether the page is chosen to be edited.
+	/// </summary>
+	public bool IsSelected
+	{
+		get => (bool)GetValue(IsSelectedProperty);
+		set => SetValue(IsSelectedProperty, value);
 	}
 }

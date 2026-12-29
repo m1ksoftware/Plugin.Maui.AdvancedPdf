@@ -239,7 +239,17 @@ public sealed partial class PdfDocumentView : UIView
 
 		// One touch on a page, after the time of a double tap (the zoom of PDFKit): both recognized with those of PDFKit
 		var doubleTap = new UITapGestureRecognizer { NumberOfTapsRequired = 2, CancelsTouchesInView = false, ShouldRecognizeSimultaneously = (_, _) => true };
-		var singleTap = new UITapGestureRecognizer(this.OnTap) { NumberOfTapsRequired = 1, CancelsTouchesInView = false, ShouldRecognizeSimultaneously = (_, _) => true };
+		var singleTap = new UITapGestureRecognizer(this.OnTap)
+		{
+			NumberOfTapsRequired = 1,
+			CancelsTouchesInView = false,
+			ShouldRecognizeSimultaneously = (_, _) => true,
+			ShouldReceiveTouch = (_, touch) =>
+			{
+				this.LockField(touch.LocationInView(this.pdfView));
+				return true;
+			},
+		};
 		singleTap.RequireGestureRecognizerToFail(doubleTap);
 		this.pdfView.AddGestureRecognizer(doubleTap);
 		this.pdfView.AddGestureRecognizer(singleTap);
@@ -1296,6 +1306,22 @@ public sealed partial class PdfDocumentView : UIView
 		{
 			this.toldZoom = zoom;
 			this.ZoomChanged?.Invoke(zoom);
+		}
+	}
+
+	/// <summary>
+	/// Keeps PDFKit from filling the field of a form that is touched, before it gets the touch: what is written there would
+	/// be only on the screen, and lost with the view. The app gets the touch and fills the field in the file. The buttons
+	/// keep their actions.
+	/// </summary>
+	/// <param name="location">The point touched, on the view.</param>
+	private void LockField(CGPoint location)
+	{
+		if (this.pdfView.Document != null && this.pdfView.GetPage(location, false) is { } page
+			&& page.GetAnnotation(this.pdfView.ConvertPointToPage(location, page)) is { ReadOnly: false } field
+			&& field.GetValue<NSString>(PdfAnnotationKey.Subtype)?.ToString().TrimStart('/') == "Widget" && field.WidgetControlType != PdfWidgetControlType.PushButton)
+		{
+			field.ReadOnly = true;
 		}
 	}
 

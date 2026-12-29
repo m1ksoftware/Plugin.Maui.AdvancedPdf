@@ -5,6 +5,33 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased]
 
+Editing of pages, forms, passwords and metadata.
+
+### Added
+
+- Editing: `PdfEditor` applies a `PdfEdit`, a list of changes written together, to a file or a stream: `RotatePages`,
+  `RotateAllPages`, `DeletePages` (nothing of the pages stays in the file), `MovePage`, `ArrangePages`, `InsertBlankPage`,
+  `InsertPages`, `AppendPages`, `FillField`, `FillFields`, `FlattenForm`, `SetMetadata`, `SetSecurity`. The outline, the
+  links, the form and the page labels follow the pages. The protection is kept unless changed, and a digitally signed
+  document is refused unless allowed (`PdfEditOptions`). Errors are `PdfEditError` values in the `PdfEditResult`.
+- `PdfEditor.MergeAsync` makes a new document from the pages of others (`PdfPageSource`), or from some pages of one.
+- `PdfEditor.ReadAsync` gives the `PdfDocumentDetails` of a file: page sizes, metadata, protection, permissions, digital
+  signature, and the fields of the form with their options and places. `FieldAt` finds the field at a point of a page, to
+  fill it where the user touches (`PdfView.PageTapped`).
+- Showcase: "Edit pages" and "Fill a form".
+
+### Fixed
+
+- iOS and Mac Catalyst: PDFKit let the user write in the form fields of the document shown, and the values were lost. The
+  fields no longer open by themselves; the app fills them with `PdfEditor`.
+- Android: reloading a document with its thumbnails in a list could close the app, when the list had already destroyed
+  some of its cells.
+- Signatures: a form whose fields refer to each other in a loop could stop the app.
+- Signatures: a digital signature in a field that does not tell its kind, or that only a page shows, was not seen; a file
+  with very long field names could use up the memory.
+- Signatures and annotations: cancelling while the result was written in a stream could leave part of it there. Now it is
+  written whole or not at all.
+
 ## [1.0.0-preview.2] - 2026-12-26
 
 Annotations, and fixes for the thumbnails, the text selection and the signatures.

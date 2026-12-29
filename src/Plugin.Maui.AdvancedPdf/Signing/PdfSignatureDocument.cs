@@ -43,6 +43,11 @@ public sealed class PdfSignatureDocument
 	private const int MaxDepth = 32;
 
 	/// <summary>
+	/// The longest full name of a field, and the most places of fields read.
+	/// </summary>
+	private const int MaxName = 4096, MaxPlaces = 100_000;
+
+	/// <summary>
 	/// The name of the data of the library in the page-piece dictionaries of the pages.
 	/// </summary>
 	private const string PieceName = "/PluginMauiAdvancedPdf";
@@ -616,7 +621,7 @@ public sealed class PdfSignatureDocument
 			return true;
 		}
 
-		var known = new HashSet<PdfDictionary>(ReferenceEqualityComparer.Instance);
+		HashSet<PdfItem> known = new(ReferenceEqualityComparer.Instance), lists = new(ReferenceEqualityComparer.Instance);
 		var waiting = new Stack<(PdfDictionary Field, bool IsSignature, bool HasValue)>();
 		Add(form?.Elements["/Fields"], false, false);
 		if (Look())
@@ -639,13 +644,19 @@ public sealed class PdfSignatureDocument
 				// The kind and the value of a field are of its kids too
 				PdfDictionary.DictionaryElements elements = next.Field.Elements;
 				bool signature = Resolve(elements["/FT"]) switch { PdfName kind => kind.Value == "/Sig", PdfNameObject kind => kind.Value == "/Sig", _ => next.IsSignature };
-				bool value = next.HasValue || Resolve(elements["/V"]) is PdfDictionary;
-				if (signature && value)
+				var signed = Resolve(elements["/V"]) as PdfDictionary;
+				bool value = next.HasValue || signed != null;
+				if ((signature && value) || (signed != null && (signed.Elements.ContainsKey("/ByteRange") || Resolve(signed.Elements["/Type"]) is PdfName { Value: "/Sig" or "/DocTimeStamp" })))
 				{
 					return true;
 				}
 
 				Add(elements["/Kids"], signature, value);
+				if (Resolve(elements["/Parent"]) is PdfDictionary parent && known.Add(parent))
+				{
+					// A field shown on a page, whose parent the form does not have
+					waiting.Push((parent, false, false));
+				}
 			}
 
 			return false;
@@ -653,7 +664,8 @@ public sealed class PdfSignatureDocument
 
 		void Add(PdfItem? list, bool signature, bool value)
 		{
-			foreach (PdfDictionary field in (Resolve(list) as PdfArray)?.Elements.Select(Resolve).OfType<PdfDictionary>() ?? [])
+			// A malformed file can have the same list for all its pages
+			foreach (PdfDictionary field in Resolve(list) is PdfArray fields && lists.Add(fields) ? fields.Elements.Select(Resolve).OfType<PdfDictionary>() : [])
 			{
 				if (known.Add(field))
 				{
@@ -683,10 +695,17 @@ public sealed class PdfSignatureDocument
 		}
 
 		// The page of each widget: from the annotations of the pages (the /P of a widget is optional)
-		Dictionary<int, int> pageOfObject = [];
+		Dictionary<int, int> pageOfObject = [], numberOfPage = [];
+		var lists = new HashSet<PdfArray>(ReferenceEqualityComparer.Instance);
 		for (int i = 0; i < this.document.PageCount; i++)
 		{
-			PdfArray? annotations = this.document.Pages[i].Elements.GetArray("/Annots");
+			PdfPage page = this.document.Pages[i];
+			if (page.Reference != null)
+			{
+				numberOfPage.TryAdd(page.Reference.ObjectID.ObjectNumber, i + 1);
+			}
+
+			PdfArray? annotations = page.Elements.GetArray("/Annots") is { } list && lists.Add(list) ? list : null;
 			for (int j = 0; j < (annotations?.Elements.Count ?? 0); j++)
 			{
 				if (annotations!.Elements[j] is PdfReference reference)
@@ -696,11 +715,12 @@ public sealed class PdfSignatureDocument
 			}
 		}
 
+		var known = new HashSet<PdfDictionary>(ReferenceEqualityComparer.Instance);
 		for (int i = 0; i < roots.Elements.Count; i++)
 		{
 			if (Resolve(roots.Elements[i]) is PdfDictionary root)
 			{
-				this.AddFields(root, string.Empty, string.Empty, false, pageOfObject, result, 0);
+				this.AddFields(root, string.Empty, string.Empty, false, (pageOfObject, numberOfPage), result, known, 0);
 			}
 		}
 
@@ -714,29 +734,36 @@ public sealed class PdfSignatureDocument
 	/// <param name="parentName">The full name of its parent.</param>
 	/// <param name="parentKind">The kind inherited from its parents.</param>
 	/// <param name="parentSigned">Whether a parent has a value.</param>
-	/// <param name="pageOfObject">The page of the annotations, by number of object.</param>
+	/// <param name="pages">The page of the annotations and of the pages themselves, by number of object.</param>
 	/// <param name="result">The fields.</param>
-	/// <param name="depth">The depth in the tree (a malformed file may have a loop).</param>
-	private void AddFields(PdfDictionary field, string parentName, string parentKind, bool parentSigned, Dictionary<int, int> pageOfObject, List<PdfFormField> result, int depth)
+	/// <param name="known">The fields already read: a malformed file may have a loop, or a field more than once.</param>
+	/// <param name="depth">The depth in the tree.</param>
+	private void AddFields(PdfDictionary field, string parentName, string parentKind, bool parentSigned, (Dictionary<int, int> OfObject, Dictionary<int, int> Numbers) pages, List<PdfFormField> result, HashSet<PdfDictionary> known, int depth)
 	{
-		if (depth > MaxDepth)
+		if (depth > MaxDepth || result.Count >= MaxPlaces || !known.Add(field))
 		{
 			return;
 		}
 
 		string partial = field.Elements.GetString("/T");
 		string name = parentName.Length == 0 ? partial : partial.Length == 0 ? parentName : $"{parentName}.{partial}";
+		if (name.Length > MaxName)
+		{
+			// Each of its kids would have a copy of it: a small file would take gigabytes
+			return;
+		}
+
 		string kind = field.Elements.ContainsKey("/FT") ? field.Elements.GetName("/FT").TrimStart('/') : parentKind;
 		bool signed = parentSigned || (field.Elements.ContainsKey("/V") && Resolve(field.Elements["/V"]) is not (null or PdfNull));
 
 		PdfArray? kids = field.Elements.GetArray("/Kids");
-		if (kids == null)
+		if (kids == null || kids.Elements.Count == 0)
 		{
-			this.AddWidget(field, field, name, kind, signed, pageOfObject, result);
+			this.AddWidget(field, field, name, kind, signed, pages, result);
 			return;
 		}
 
-		for (int i = 0; i < kids.Elements.Count; i++)
+		for (int i = 0; i < kids.Elements.Count && result.Count < MaxPlaces; i++)
 		{
 			if (Resolve(kids.Elements[i]) is not PdfDictionary kid)
 			{
@@ -745,11 +772,11 @@ public sealed class PdfSignatureDocument
 
 			if (kid.Elements.ContainsKey("/T"))
 			{
-				this.AddFields(kid, name, kind, signed, pageOfObject, result, depth + 1);
+				this.AddFields(kid, name, kind, signed, pages, result, known, depth + 1);
 			}
 			else
 			{
-				this.AddWidget(field, kid, name, kind, signed, pageOfObject, result);
+				this.AddWidget(field, kid, name, kind, signed, pages, result);
 			}
 		}
 	}
@@ -762,26 +789,19 @@ public sealed class PdfSignatureDocument
 	/// <param name="name">The full name of the field.</param>
 	/// <param name="kind">The kind of the field.</param>
 	/// <param name="signed">Whether the field has a value.</param>
-	/// <param name="pageOfObject">The page of the annotations, by number of object.</param>
+	/// <param name="pages">The page of the annotations and of the pages themselves, by number of object.</param>
 	/// <param name="result">The fields.</param>
-	private void AddWidget(PdfDictionary field, PdfDictionary widget, string name, string kind, bool signed, Dictionary<int, int> pageOfObject, List<PdfFormField> result)
+	private void AddWidget(PdfDictionary field, PdfDictionary widget, string name, string kind, bool signed, (Dictionary<int, int> OfObject, Dictionary<int, int> Numbers) pages, List<PdfFormField> result)
 	{
 		int page = 0;
 		if (widget.Reference != null)
 		{
-			pageOfObject.TryGetValue(widget.Reference.ObjectID.ObjectNumber, out page);
+			pages.OfObject.TryGetValue(widget.Reference.ObjectID.ObjectNumber, out page);
 		}
 
 		if (page == 0 && widget.Elements["/P"] is PdfReference pageReference)
 		{
-			for (int i = 0; i < this.document.PageCount; i++)
-			{
-				if (this.document.Pages[i].Reference?.ObjectID == pageReference.ObjectID)
-				{
-					page = i + 1;
-					break;
-				}
-			}
+			pages.Numbers.TryGetValue(pageReference.ObjectID.ObjectNumber, out page);
 		}
 
 		Rect area = page > 0 ? AreaOf(widget, SpaceOf(this.document.Pages[page - 1])) : Rect.Zero;

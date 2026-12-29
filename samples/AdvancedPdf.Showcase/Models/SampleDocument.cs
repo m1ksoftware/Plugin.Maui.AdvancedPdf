@@ -35,6 +35,16 @@ public enum SampleKind
 	Annotations,
 
 	/// <summary>
+	/// A sample of the package opened to change its pages, its data and its protection.
+	/// </summary>
+	Pages,
+
+	/// <summary>
+	/// A sample of the package with a form to fill.
+	/// </summary>
+	Form,
+
+	/// <summary>
 	/// A sample of the package opened with <c>PdfSource.FromAppPackage</c>, with "Accept" enabled at the end of the
 	/// document (<c>PdfView.ReachedEnd</c>).
 	/// </summary>
@@ -72,6 +82,8 @@ public sealed record SampleDocument(string Key, string Title, string Description
 		new("field-guide-owner", "Owner password only", "Encrypted with an owner password only, as many signed documents: it opens without asking, on every Android version. The password of the owner, to sign it or to save its annotations, is \"owner\".", "Encryption", SampleKind.File, "field-guide-owner.pdf"),
 		new("contract", "Contract to sign", "3 pages with an empty signature field on each: Sign → \"Every signature field\" signs them all at once, with the seal of the document if you like.", "AllSignatureFieldsPlacement · Seal", SampleKind.File, "contract.pdf"),
 		new("annotations", "Annotations", "Every kind, already in the page and to try by hand: highlight, underline, strikeout, ink, notes, text, shapes, eraser. Color, fill, undo; saved in the document for every PDF reader.", "AnnotationMode · SaveAnnotationsAsync", SampleKind.Annotations, "annotations.pdf"),
+		new("pages", "Edit pages", "Turn, delete, move by dragging, insert empty pages or another document, take pages out, merge. Then the title and the author, and a password with its permissions. Every step can be undone.", "PdfEdit · PdfEditor", SampleKind.Pages, "field-guide.pdf"),
+		new("form", "Fill a form", "Touch a field to write in it, check it or choose an option; the menu fills it with an example, clears it, lists its fields and makes it part of the pages.", "FillField · FlattenForm", SampleKind.Form, "form.pdf"),
 		new("terms", "Terms to accept", "\"Accept\" unlocks only when the end of the document is seen. Opened straight from the app package, without copying it.", "ReachedEnd · FromAppPackage", SampleKind.Terms, "field-guide.pdf"),
 		new("web", "From the web", "A 14 page paper downloaded and kept in the cache: the second time it opens without network. It reopens where you left it.", "FromUri · Position", SampleKind.Web, "https://raw.githubusercontent.com/mozilla/pdf.js/master/web/compressed.tracemonkey-pldi-09.pdf"),
 		new("picker", "Open a PDF…", "Any PDF of the device or of the cloud drives, with the picker of the system.", "FilePicker", SampleKind.Picker),

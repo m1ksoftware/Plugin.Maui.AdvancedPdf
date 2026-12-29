@@ -39,10 +39,11 @@ internal static class SampleFiles
 	/// Gives the file of a sample, with the changes saved in it; a new one when the app has another version of the sample.
 	/// </summary>
 	/// <param name="asset">The file in the package.</param>
+	/// <param name="name">The name of the file, for a sample opened in more than one way; <see langword="null"/> for the one of the package.</param>
 	/// <returns>The path of the file.</returns>
-	public static async Task<string> OpenAsync(string asset)
+	public static async Task<string> OpenAsync(string asset, string? name = null)
 	{
-		string original = Path.Combine(Originals, asset), document = Path.Combine(Documents, asset);
+		string original = Path.Combine(Originals, name ?? asset), document = Path.Combine(Documents, name ?? asset);
 		await using Stream source = await FileSystem.OpenAppPackageFileAsync(asset);
 		using var buffer = new MemoryStream();
 		await source.CopyToAsync(buffer);

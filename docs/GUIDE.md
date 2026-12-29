@@ -50,31 +50,41 @@ and the roadmap, see the [README](../README.md).
     - [Saving](#saving)
     - [Files without a viewer](#files-without-a-viewer)
     - [Annotations: platform notes](#annotations-platform-notes)
-17. [Signatures](#17-signatures)
+17. [Editing documents](#17-editing-documents)
+    - [Pages](#pages)
+    - [Merging and splitting](#merging-and-splitting)
+    - [Passwords and metadata](#passwords-and-metadata)
+    - [Reading the details of a document](#reading-the-details-of-a-document)
+18. [Forms](#18-forms)
+    - [Reading and filling a form](#reading-and-filling-a-form)
+    - [Filling by touch](#filling-by-touch)
+    - [Flattening](#flattening)
+    - [Forms: notes](#forms-notes)
+19. [Signatures](#19-signatures)
     - [Signing a document](#signing-a-document)
     - [Placement rules](#placement-rules)
     - [A placement rule of your own](#a-placement-rule-of-your-own)
     - [Appearance](#appearance)
     - [Output security](#output-security)
     - [Errors](#errors)
-18. [Placing the signature by hand](#18-placing-the-signature-by-hand)
-19. [Signing every signature field](#19-signing-every-signature-field)
-20. [Initials on every page](#20-initials-on-every-page)
-21. [Signature records](#21-signature-records)
+20. [Placing the signature by hand](#20-placing-the-signature-by-hand)
+21. [Signing every signature field](#21-signing-every-signature-field)
+22. [Initials on every page](#22-initials-on-every-page)
+23. [Signature records](#23-signature-records)
     - [Recording the signer](#recording-the-signer)
     - [Listing the signatures](#listing-the-signatures)
     - [Removing signatures](#removing-signatures)
-22. [Signing again](#22-signing-again)
-23. [Saving a signature for later](#23-saving-a-signature-for-later)
-24. [Protecting a handwritten signature](#24-protecting-a-handwritten-signature)
+24. [Signing again](#24-signing-again)
+25. [Saving a signature for later](#25-saving-a-signature-for-later)
+26. [Protecting a handwritten signature](#26-protecting-a-handwritten-signature)
     - [How a signature is written](#how-a-signature-is-written)
     - [Can a signature be removed?](#can-a-signature-be-removed)
     - [Can a document be signed again?](#can-a-document-be-signed-again)
     - [Can a signature be extracted and reused?](#can-a-signature-be-extracted-and-reused)
     - [Seal and protection](#seal-and-protection)
-25. [Signature pad](#25-signature-pad)
-26. [Reading a document without showing it](#26-reading-a-document-without-showing-it)
-27. [Options](#27-options)
+27. [Signature pad](#27-signature-pad)
+28. [Reading a document without showing it](#28-reading-a-document-without-showing-it)
+29. [Options](#29-options)
 
 ## 1. Getting started
 
@@ -108,7 +118,7 @@ builder
     .UseAdvancedPdf();
 ```
 
-`UseAdvancedPdf` also takes the [options](#27-options) of the library.
+`UseAdvancedPdf` also takes the [options](#29-options) of the library.
 
 ### Showing a document
 
@@ -282,7 +292,7 @@ Viewer.PasswordProvider = async request =>
 - Android 15+, and Android 11–14 with the SDK extension, use the native password support.
 - Older Android versions use a decrypted temporary copy, deleted on close, on failure and at the next start.
 - The password is never stored or logged.
-- `MaxUnlockFileSize` and `UnlockTimeout` ([options](#27-options)) guard against hostile files: beyond them the load
+- `MaxUnlockFileSize` and `UnlockTimeout` ([options](#29-options)) guard against hostile files: beyond them the load
   fails with `PdfLoadError.TooLarge`.
 
 ## 5. Zoom
@@ -490,7 +500,7 @@ Viewer.LinkTapped += async (_, e) =>               // web links only; page links
 - Links to other pages move the view.
 - Web links raise `LinkTapped`.
 - Without `Handled`, only `http`, `https` and `mailto` links are opened (`OpenLinkSchemes` in the
-  [options](#27-options)).
+  [options](#29-options)).
 
 ## 15. Thumbnails
 
@@ -509,7 +519,7 @@ Viewer.LinkTapped += async (_, e) =>               // web links only; page links
 
 - One `PdfThumbnail` shows one page, so you choose the layout: a strip, a grid or a list.
 - In a `CollectionView` only the visible thumbnails are drawn.
-- Thumbnails are kept in a cache shared with the viewer (`ThumbnailCacheSize` in the [options](#27-options)).
+- Thumbnails are kept in a cache shared with the viewer (`ThumbnailCacheSize` in the [options](#29-options)).
 - `Viewer.GetPageSize(page)` gives the page shape for your layout before anything is drawn.
 
 ## 16. Annotations
@@ -635,7 +645,7 @@ if (!result.Succeeded)
 - `FileChanged` means that something else changed the annotations, or the pages, of the file after it was opened: open it
   again.
 - Texts on the page use Helvetica, which has only the Latin letters. For the others, register a font with
-  [`AddFont`](#27-options): the first one is embedded, only the letters used. Without it `result.LacksFont` is `true`, and
+  [`AddFont`](#29-options): the first one is embedded, only the letters used. Without it `result.LacksFont` is `true`, and
   other readers may not show those letters.
 - `PrintAsync` and `ShareAsync` use the file: save first to print or share the changes.
 
@@ -649,7 +659,7 @@ await PdfAnnotationFile.RemoveAsync(input, output, annotation => annotation.Auth
 
 ### Annotations: platform notes
 
-- The annotations of files larger than `MaxTextFileSize` ([options](#27-options)) are not read, on any platform; new ones
+- The annotations of files larger than `MaxTextFileSize` ([options](#29-options)) are not read, on any platform; new ones
   can still be added and saved.
 - At most 2,000 annotations a page and 10,000 a document are read, with up to 200,000 points of drawing a page and
   1,000,000 a document, so that a file made to do harm cannot fill the memory. The others stay in the file.
@@ -662,7 +672,188 @@ await PdfAnnotationFile.RemoveAsync(input, output, annotation => annotation.Auth
   tools that mark the text work. The highlighter is translucent instead of darkening the page. With a tool, touch does
   not scroll the pages: use the wheel, or `AnnotationTool = None`.
 
-## 17. Signatures
+## 17. Editing documents
+
+`PdfEditor` turns, deletes, moves and inserts pages, merges documents, changes the passwords and the data of a document,
+and fills its form ([next chapter](#18-forms)). It works on files and streams, on every platform, without a viewer.
+
+```csharp
+using Plugin.Maui.AdvancedPdf.Editing;
+
+var edit = new PdfEdit()
+    .RotatePages(90, 2, 3)
+    .DeletePages(5)
+    .MovePage(4, to: 1);
+
+PdfEditResult result = await PdfEditor.ApplyAsync(edit, input, output);
+if (!result.Succeeded)
+{
+    // result.Error: OwnerPasswordRequired, DigitallySigned, PageNotFound, FieldNotFound, …
+}
+```
+
+A `PdfEdit` is a list of changes. They are applied in order, each one to the document as the ones before left it, and the
+document is written once. If one of them cannot be done, nothing is written. The output can be the input: a file is
+replaced only when everything was written.
+
+To show the changes in a viewer, call `Reload()`. `GetPosition()` and `GoTo(position)` keep the reader where they were:
+
+```csharp
+PdfViewPosition? position = Viewer.GetPosition();
+Viewer.Reload();
+if (position is { } last)
+{
+    Viewer.GoTo(last);
+}
+```
+
+### Pages
+
+| Method | What it does |
+| --- | --- |
+| `RotatePages(degrees, pages)`, `RotateAllPages(degrees)` | Turns pages clockwise from how they are now, by a multiple of 90 |
+| `DeletePages(pages)` | Deletes pages, with their annotations and fields, and what leads to them (outline, links). Nothing of them stays in the file |
+| `MovePage(page, to)` | Moves one page |
+| `ArrangePages(order)` | Puts all the pages in a new order, e.g. the one of a list the user reordered: `[3, 1, 2]` |
+| `InsertBlankPage(at, size)` | Inserts an empty page, as large as the one before it unless you give a size |
+| `InsertPages(at, source)`, `AppendPages(source)` | Inserts pages of another document, with their annotations, fields, links and outline |
+
+Pages are numbered from 1. A source is a path, or a `PdfPageSource` when you need only some pages, a password or a title in
+the outline:
+
+```csharp
+edit.AppendPages("annex.pdf");
+edit.InsertPages(2, new PdfPageSource("scan.pdf") { Pages = [3, 1], Password = "owner", OutlineTitle = "Scan" });
+```
+
+### Merging and splitting
+
+```csharp
+await PdfEditor.MergeAsync(["first.pdf", "second.pdf"], "merged.pdf");
+await PdfEditor.MergeAsync([new PdfPageSource("book.pdf") { Pages = [4, 5, 6] }], "chapter.pdf");    // some pages of one
+```
+
+`MergeAsync` makes a new document. It takes the title and the other data of the first one, and it has no protection unless
+you ask for it with an edit. It does not take what belongs to a document as a whole: attached files, page numbers of its
+own (i, ii, iii) and the structure for screen readers. To keep them, append the others to the first document with
+`AppendPages`.
+
+Hidden layers stay hidden in the new document. Pages taken from a document do not bring the images of the others.
+
+When two documents have fields with the same name, the added ones are renamed: `result.RenamedFields` lists them.
+
+### Passwords and metadata
+
+```csharp
+var edit = new PdfEdit()
+    .SetSecurity(PdfOutputSecurity.Protect("owner", PdfPermissions.Print, "user"))    // or PdfOutputSecurity.Unprotected
+    .SetMetadata(new PdfDocumentMetadata { Title = "Contract", Author = "Anna" });
+```
+
+In the metadata, `null` leaves a value as it is and an empty text removes it. Without `SetSecurity` a protected document
+stays protected, with the same passwords. Changing it needs the **owner** password, in `PdfEditOptions.Password`.
+
+A document with a digital signature is refused (`DigitallySigned`) unless you set `AllowInvalidatingDigitalSignatures`,
+because any change makes that signature invalid.
+
+### Reading the details of a document
+
+```csharp
+PdfDocumentDetails details = await PdfEditor.ReadAsync(path, password);
+```
+
+It gives the size of the pages (`PageSizes`), the `Metadata`, the protection (`IsProtected`, `CanEdit`, `Permissions`),
+`IsDigitallySigned`, and the `Fields` of the form.
+
+## 18. Forms
+
+### Reading and filling a form
+
+```csharp
+PdfDocumentDetails details = await PdfEditor.ReadAsync(path);
+foreach (PdfFormFieldInfo field in details.Fields)
+{
+    Console.WriteLine($"{field.Name} ({field.Kind}): {field.Value}");
+}
+
+var edit = new PdfEdit()
+    .FillField("name", "Anna Rossi")
+    .FillField("newsletter", true)        // a check box
+    .FillField("country", "Italy")        // one of the options of the field
+    .FillField("notes", null);            // cleared
+PdfEditResult result = await PdfEditor.ApplyAsync(edit, path, path);
+```
+
+`FillFields` takes a dictionary, e.g. the data your app already has. Each `PdfFormFieldInfo` tells the kind, the
+description, the options, whether the field is required or read only, the longest text, and its places on the pages.
+
+A value the field cannot have (not one of its options, too long) is refused with `InvalidValue`, and
+`result.FieldName` tells which field.
+
+### Filling by touch
+
+The library has no form dialogs of its own. `PageTapped` and `FieldAt` tell which field the user touched, and your app
+asks the value its own way:
+
+```csharp
+Viewer.PageTapped += async (_, e) =>
+{
+    if (details.FieldAt(e.Page, e.Position) is not { Field: { IsReadOnly: false } field, Place: { } place })
+    {
+        return;
+    }
+
+    var edit = new PdfEdit();
+    switch (field.Kind)
+    {
+        case PdfFormFieldKind.CheckBox:
+            edit.FillField(field.Name, !field.IsChecked);
+            break;
+        case PdfFormFieldKind.RadioButtons:
+            edit.FillField(field.Name, place.Option);        // the button touched
+            break;
+        case PdfFormFieldKind.Text:
+            string? text = await DisplayPromptAsync(field.Description ?? field.Name, null, initialValue: field.Value);
+            if (text == null)
+            {
+                return;
+            }
+
+            edit.FillField(field.Name, text);
+            break;
+        default:
+            return;
+    }
+
+    await PdfEditor.ApplyAsync(edit, path, path);
+    details = await PdfEditor.ReadAsync(path);
+    Viewer.Reload();        // see "Editing documents" to keep the position
+};
+```
+
+The "Fill a form" page of the showcase does this for every kind of field.
+
+### Flattening
+
+```csharp
+await PdfEditor.ApplyAsync(new PdfEdit().FlattenForm(), path, path);
+```
+
+Every field is drawn on its page as it looks and stops being a field, so its value can no longer be changed. Empty
+signature fields go too.
+
+### Forms: notes
+
+- The scripts of a form do not run. Fill the computed fields (totals, dates) too, with `AllowReadOnlyFields` when they are
+  read only.
+- `FillField` gives one value to a list that allows more.
+- A value is written with the font of its field, or with Helvetica when that one cannot be used. Letters outside the Latin
+  alphabet need a font registered with [`AddFont`](#29-options). Without one, the value is saved but not drawn:
+  `result.LacksAppearance` is `true`, some readers show it and others do not, and `FlattenForm` fails with `FontMissing`.
+- XFA forms (made with Adobe LiveCycle) are not supported; the ones that also have standard fields are filled through
+  those.
+
+## 19. Signatures
 
 ### Signing a document
 
@@ -699,9 +890,9 @@ PdfSignResult result = await PdfSigner.SignAsync(request, inputPath, outputPath)
 | `SignatureFieldPlacement` | An empty signature field, by name or the first free one |
 | `AnnotationPlacement` | The rectangle of an annotation chosen by a predicate, by `/NM` name or by contents |
 | `FixedAreaPlacement` | A page and a rectangle you give |
-| `AllSignatureFieldsPlacement` | Every empty signature field, in one pass: see [every signature field](#19-signing-every-signature-field) |
-| `EveryPagePlacement` | The same corner of every page: see [initials](#20-initials-on-every-page) |
-| `ExistingSignaturesPlacement` | In place of earlier signatures: see [signing again](#22-signing-again) |
+| `AllSignatureFieldsPlacement` | Every empty signature field, in one pass: see [every signature field](#21-signing-every-signature-field) |
+| `EveryPagePlacement` | The same corner of every page: see [initials](#22-initials-on-every-page) |
+| `ExistingSignaturesPlacement` | In place of earlier signatures: see [signing again](#24-signing-again) |
 | `FallbackPlacement` | The first of several rules that finds a place |
 
 ### A placement rule of your own
@@ -764,7 +955,7 @@ Each text has font, size, color and alignment, and shrinks to fit the area. The 
 A document with a digital signature is signed only when the request allows invalidating it
 (`AllowInvalidatingDigitalSignatures`).
 
-## 18. Placing the signature by hand
+## 20. Placing the signature by hand
 
 Put a `PdfSignaturePlacer` over the viewer, in the same grid cell, and show it while the user places the signature:
 
@@ -790,7 +981,7 @@ if (Placer.GetTarget() is { } target)   // the page under the box and the area, 
 - The box shows the signature exactly as it will be drawn.
 - Touches outside the box still reach the viewer, so the user can scroll or zoom before confirming.
 
-## 19. Signing every signature field
+## 21. Signing every signature field
 
 ```csharp
 // Every empty signature field; a new page when there are none
@@ -805,14 +996,14 @@ var customerOnly = new AllSignatureFieldsPlacement { Filter = f => f.Name.Starts
 - A field shown on several pages is signed on each of them.
 - The fields are removed after signing unless `RemoveFields` is `false`.
 
-## 20. Initials on every page
+## 22. Initials on every page
 
 ```csharp
 // Initials on every page but the last; then the full signature on the last page, in a second pass
 var initials = new PdfSignRequest(initialsInk, new EveryPagePlacement { Pages = (page, count) => page < count });
 ```
 
-## 21. Signature records
+## 23. Signature records
 
 Each signature is recorded in its page with its area, its field and the fingerprint of the document.
 
@@ -843,7 +1034,7 @@ await PdfSigner.RemoveSignaturesAsync(path, outputPath, s => s.SignerName == "Ma
 
 Only the drawings of the signatures are removed, nothing else of the page.
 
-## 22. Signing again
+## 24. Signing again
 
 ```csharp
 // Sign the "Customer" field again: the earlier signature is removed and the new one takes its place
@@ -854,7 +1045,7 @@ var again = new PdfSignRequest(ink, new ExistingSignaturesPlacement { Filter = s
 - `FallbackPlacement` then moves on to its next placement.
 - `OnOverlap` of the request can allow the overlap, or replace the earlier signature instead.
 
-## 23. Saving a signature for later
+## 25. Saving a signature for later
 
 ```csharp
 // Store it as personal data, e.g. with SecureStorage
@@ -862,7 +1053,7 @@ await SecureStorage.Default.SetAsync("signature", Pad.ToInk()!.ToJson());
 Pad.SetInk(PdfSignatureInk.FromJson(await SecureStorage.Default.GetAsync("signature")));
 ```
 
-## 24. Protecting a handwritten signature
+## 26. Protecting a handwritten signature
 
 ### How a signature is written
 
@@ -912,7 +1103,7 @@ The protection that binds a signer to the exact bytes of a document, and makes a
 certificate-based digital signature: it is on the [roadmap](../README.md#roadmap). Records cover signatures made by this
 library; a signature drawn by another tool is just page content.
 
-## 25. Signature pad
+## 27. Signature pad
 
 ```xml
 <pdf:SignaturePad x:Name="Pad" StrokeColor="#1C1B29" StrokeWidth="3" Placeholder="Sign above the line"
@@ -931,7 +1122,7 @@ byte[]? png = await Pad.ToPngAsync();       // or an image to store
 - `StrokesChanged` fires at every change.
 - The pad is optional: the signer takes ink from any source.
 
-## 26. Reading a document without showing it
+## 28. Reading a document without showing it
 
 ```csharp
 using Plugin.Maui.AdvancedPdf.Text;
@@ -944,7 +1135,7 @@ string firstPage = content?.PageTexts[0] ?? string.Empty;
 `PdfDocumentReader` works on every platform and takes an optional password. Use it to index documents, or to write the
 signature texts in the document's language.
 
-## 27. Options
+## 29. Options
 
 ```csharp
 builder.UseAdvancedPdf(options =>
@@ -965,4 +1156,4 @@ builder.UseAdvancedPdf(options =>
 | `MaxTextFileSize` | 64 MB | Largest file whose text is read with PdfPig on Android (beyond it, see [search](#11-search)), and whose [annotations](#16-annotations) are read on every platform |
 | `ThumbnailCacheSize` | 8 MB | Memory of the thumbnails |
 | `OpenLinkSchemes` | `http`, `https`, `mailto` | Web links the viewer opens by itself |
-| `AddFont(name, open)` | | Registers a font for the signature texts and for the non-Latin letters of the annotations |
+| `AddFont(name, open)` | | Registers a font for the signature texts and for the non-Latin letters of the annotations and of the [form fields](#18-forms) |
