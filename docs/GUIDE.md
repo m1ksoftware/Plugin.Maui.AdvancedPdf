@@ -102,7 +102,7 @@ and the roadmap, see the [README](../README.md).
 dotnet add package Plugin.Maui.AdvancedPdf --prerelease
 ```
 
-`--prerelease` is needed while the library is in preview (`1.0.0-preview.2`). To work on the library itself, clone the
+`--prerelease` is needed while the library is in preview (`1.0.0-preview.3`). To work on the library itself, clone the
 repository next to your app and reference the project instead:
 
 ```xml
